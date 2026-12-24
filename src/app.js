@@ -285,14 +285,15 @@ document.addEventListener('submit', async ev => {
     const other = ev.target.email.value.trim().toLowerCase(), err = $('.err', ev.target);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(other)) { err.textContent = 'Inserisci un indirizzo valido.'; return; }
     if (other === S.user.email) { err.textContent = 'È il tuo stesso account: serve quello dell\'altra persona.'; return; }
-    try { await store.createHouse(S.user, other); } catch (e) { console.error(e); err.textContent = e.code === 'permission-denied' ? 'Uno dei due account non è tra quelli autorizzati.' : 'Collegamento non riuscito. Controlla la rete e riprova.'; }
+    const go = $('.bt', ev.target); go.disabled = true; go.textContent = 'Collegamento in corso…';
+    try { await store.createHouse(S.user, other); } catch (e) { console.error(e); err.textContent = e.code === 'permission-denied' ? 'Uno dei due account non è tra quelli autorizzati.' : 'Collegamento non riuscito. Controlla la rete e riprova.'; go.disabled = false; go.textContent = 'Collega gli account'; }
   }
 });
 
 /* ---------- avvio ---------- */
 function onHouse(h) {
   const first = !S.house || !h || S.house.id !== h.id;
-  S.house = h; S.error = '';
+  S.house = h; if (first) S.error = '';
   if (h) {
     me = h.emails.indexOf(S.user.email);
     if (!(h.joined || []).includes(S.user.email)) store.updatePerson(me, { name: S.user.name, photo: S.user.photo || '' }, [...(h.joined || []), S.user.email]).catch(console.error);

@@ -11,7 +11,7 @@ export function firebaseStore(cfg) {
   const app = initializeApp(cfg.firebase);
   const auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] });
   const db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
-  let house = null;
+  let house = null, creating = false, last;
   const entries = () => collection(db, 'case', house, 'movimenti');
 
   return {
@@ -45,10 +45,16 @@ export function firebaseStore(cfg) {
         if (s.empty && s.metadata.fromCache) { if (!navigator.onLine) err({ code: 'unavailable' }); return; }
         const d = s.docs[0];
         house = d ? d.id : null;
-        cb(d ? { id: d.id, ...d.data() } : null);
+        last = () => cb(d ? { id: d.id, ...d.data() } : null);
+        if (!creating) last();
       }, err);
     },
-    createHouse: (me, other) => setDoc(doc(db, 'case', [me.email, other].sort().join('_')), { emails: [me.email, other], people: { p0: { name: me.name, photo: me.photo || '' }, p1: { name: other.split('@')[0], photo: '' } }, joined: [me.email] }),
+    // I movimenti sono leggibili solo quando la coppia esiste sul server: prima di mostrarla si attende la conferma.
+    async createHouse(me, other) {
+      creating = true;
+      try { await setDoc(doc(db, 'case', [me.email, other].sort().join('_')), { emails: [me.email, other], people: { p0: { name: me.name, photo: me.photo || '' }, p1: { name: other.split('@')[0], photo: '' } }, joined: [me.email] }); } finally { creating = false; }
+      if (last) last();
+    },
     updatePerson: (slot, person, joined) => updateDoc(doc(db, 'case', house), { ['people.p' + slot]: person, joined }),
     watchEntries(cb, err) {
       return onSnapshot(entries(), { includeMetadataChanges: true }, s => cb(s.docs.map(d => ({ id: d.id, ...d.data() })), s.metadata.hasPendingWrites), err);
