@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseAmount, splitShares, balance, monthTotals, fmt, addMonths, addDays, nextDate, upcoming, resolveRepeat, isPending } from '../src/logic.js';
+import { parseAmount, splitShares, balance, monthTotals, fmt, addMonths, addDays, nextDate, upcoming, resolveRepeat, isPending, limitLevel } from '../src/logic.js';
 test('importi', () => {
   for (const [s, v] of [['12,50', 1250], ['12.5', 1250], ['1.250', 125000], ['1.250,99', 125099], ['1,250.99', 125099], ['€ 7', 700], ['0,1', 10], ['', null], ['abc', null], ['12,345', null], ['-5', null], ['19,99', 1999]]) assert.equal(parseAmount(s), v, s);
 });
@@ -27,6 +27,7 @@ test('ripetizioni', () => {
   assert.equal(isPending(w), true); assert.equal(upcoming(w, '')[0], '2027-01-31');
   assert.equal(isPending(resolveRepeat(w, '2027-01-31', 'confirm', 1, 0)[0]), false); assert.equal(resolveRepeat(w, '2027-01-31', 'skip', 1, 0)[0].date, '2027-02-28');
 });
+test('limite', () => assert.deepEqual([7999, 8000, 10000, 10001].map(s => limitLevel(s, 10000)), [0, 1, 1, 2]));
 test('mese', () => {
   const l = [{ type: 'spesa', category: 'affitto', amount: 1000, paidBy: 0, shares: [600, 400], date: '2026-12-01' }, { type: 'ricavo', category: 'stipendio', amount: 5000, paidBy: 1, date: '2026-12-31' }, { type: 'saldo', category: 'saldo', amount: 50, paidBy: 0, shares: [0, 50], date: '2026-12-02' }];
   const a = monthTotals(l, '2026-12'), b = monthTotals(l, '2026-12', 1);

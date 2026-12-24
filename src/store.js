@@ -56,6 +56,7 @@ export function firebaseStore(cfg) {
       if (last) last();
     },
     updatePerson: (slot, person, joined) => updateDoc(doc(db, 'case', house), { ['people.p' + slot]: person, joined }),
+    setLimit: limit => updateDoc(doc(db, 'case', house), { limit }),
     watchEntries(cb, err) {
       return onSnapshot(entries(), { includeMetadataChanges: true }, s => cb(s.docs.map(d => ({ id: d.id, ...d.data() })), s.metadata.hasPendingWrites), err);
     },
@@ -111,6 +112,7 @@ export function demoStore() {
     watchHouse(e, cb) { hc = cb; cb(house); return () => {}; },
     async createHouse(me, other) { house = { id: 'demo', emails: [me.email, other], people: { p0: { name: me.name, photo: '' }, p1: { name: other.split('@')[0], photo: '' } }, joined: [me.email] }; list = []; hc(house); },
     async updatePerson(slot, person, joined) { house = { ...house, joined, people: { ...house.people, ['p' + slot]: person } }; hc(house); },
+    async setLimit(limit) { house = { ...house, limit }; hc(house); },
     watchEntries(cb) { ec = cb; emit(); return () => {}; },
     async save(entry, receipt) { const e = { id: uid(), ...entry }; list = [...list.filter(x => x.id !== e.id), e]; if (receipt) photos[e.id] = receipt; else if (receipt === null) delete photos[e.id]; emit(); },
     async resolve(id, date, kind, by) { const n = resolveRepeat(list.find(x => x.id === id), date, kind, Date.now(), by); if (n.length) { list = [...list.filter(x => !n.some(y => y.id === x.id)), ...n]; emit(); } },

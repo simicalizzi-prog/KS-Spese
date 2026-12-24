@@ -98,6 +98,9 @@ export function resolveRepeat(e, date, kind, now, by) {
   return [rest, { ...rest, id: rep.id + '-' + date, date, receipt: false, confirmed: true, createdAt: now, updatedAt: now, by, repeat: rep }];
 }
 
+// Limite mensile: 0 = sotto l'80%, 1 = dall'80% al limite compreso, 2 = superato.
+export const limitLevel = (spent, max) => spent > max ? 2 : spent * 100 >= max * 80 ? 1 : 0;
+
 export const byRecent = (a, b) => b.date.localeCompare(a.date) || (b.createdAt || 0) - (a.createdAt || 0);
 
 // who: null = entrambi, 0/1 = quota della singola persona

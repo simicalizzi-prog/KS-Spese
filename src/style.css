@@ -121,6 +121,7 @@ dialog::backdrop{background:rgba(0,0,0,.66)}
 .hey h1{font-size:42px;line-height:1.1;letter-spacing:-.8px;overflow-wrap:anywhere}.hey p{margin:12px 0 24px;font-size:16px;max-width:34ch}
 .hey input{height:56px;border:0;border-radius:12px;background:#fff;color:#1a1a1a;font-size:20px;font-weight:500;padding:0 16px;margin-bottom:12px;color-scheme:light}
 .hey .bt{min-height:52px}
+.lim{display:block;width:100%;text-align:left;font-size:13px;color:#d9d6d4;padding:12px 0 0;min-height:36px}.lim .r{display:flex;justify-content:space-between;margin-bottom:6px}.lim .trk{display:block;background:#484848;margin-bottom:5px}.lim i.l0{background:#35a566}.lim i.l1{background:#ffb020}.lim i.l2{background:#ff3126}span.l1{color:#ffc24d}span.l2{color:#ff6a5f;font-weight:700}
 .ghost{opacity:.45}
 .ask{border-top:1px solid #333;padding:14px 0 18px;margin-top:14px}.ask .r{display:flex;justify-content:space-between;gap:12px;font-size:17px}.ask .two{margin-top:12px}
 .lang{margin-top:16px}

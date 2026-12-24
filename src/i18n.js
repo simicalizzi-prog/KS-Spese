@@ -193,7 +193,22 @@ const ES = {
   "Modifica o ferma la ripetizione": "Editar o detener la repetición",
   "Confermata": "Confirmado",
   "Saltata": "Omitido",
-  "Serve la rete per confermare.": "Se necesita conexión para confirmar."
+  "Serve la rete per confermare.": "Se necesita conexión para confirmar.",
+  "Imposta un limite mensile": "Definir un límite mensual",
+  "Limite mensile": "Límite mensual",
+  "Superato di {0}": "Superado por {0}",
+  "Usato: {0}%, restano {1}": "Usado: {0}%, quedan {1}",
+  "Limite di spesa mensile": "Límite de gasto mensual",
+  "Vale per la somma delle spese di entrambi, ogni mese. Riceverete un avviso all'80% e uno al superamento.": "Vale para la suma de los gastos de ambos, cada mes. Recibirán un aviso al 80% y otro al superarlo.",
+  "Impostato da {0}.": "Definido por {0}.",
+  "Salva limite": "Guardar límite",
+  "Togli il limite": "Quitar el límite",
+  "Limite tolto": "Límite quitado",
+  "Limite salvato": "Límite guardado",
+  "Limite superato": "Límite superado",
+  "Avete raggiunto l'80% del limite": "Alcanzaron el 80% del límite",
+  "spesi questo mese su un limite di {0}": "gastados este mes de un límite de {0}",
+  "Ho capito": "Entendido"
 };
 const KEY = 'ksspese_lang';
 let lang = 'it';

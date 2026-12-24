@@ -1,4 +1,4 @@
-import { CATEGORIES, catOf, parseAmount, fmt, toInput, splitShares, balance, ymd, parseDay, addDays, addMonths, byRecent, monthTotals, isPending, upcoming } from './logic.js';
+import { CATEGORIES, catOf, parseAmount, fmt, toInput, splitShares, balance, ymd, parseDay, addDays, addMonths, byRecent, monthTotals, isPending, upcoming, limitLevel } from './logic.js';
 import { T, setLang, getLang, savedLang, locale } from './i18n.js';
 import { firebaseStore, demoStore } from './store.js';
 
@@ -82,6 +82,13 @@ function head() {
 }
 const search = () => `<div class="search">${ico('search')}<input id="q" type="search" placeholder="${T('Cerca un movimento')}" aria-label="${T('Cerca un movimento')}" value="${esc(S.q)}" autocomplete="off"><button class="ib" data-a="nav" data-v="list" aria-label="${T('Filtri')}">${ico('filter')}</button></div>`;
 
+const limit = () => (S.house.limit && S.house.limit.amount) || 0;
+function limitBar(spent) {
+  const max = limit(); if (!max) return `<button class="lim" data-a="limit">${T('Imposta un limite mensile')}</button>`;
+  const lv = limitLevel(spent, max), pc = Math.floor(spent / max * 100);
+  return `<button class="lim" data-a="limit"><span class="r"><span>${T('Limite mensile')}</span><span class="num">${fmt(max)}</span></span><span class="trk"><i class="l${lv}" style="width:${Math.min(100, pc)}%"></i></span><span class="l${lv}">${lv === 2 ? T('Superato di {0}', fmt(spent - max)) : T('Usato: {0}%, restano {1}', pc, fmt(max - spent))}</span></button>`;
+}
+
 function home() {
   const base = addDays(today(), S.week * 7), mon = addDays(base, -((parseDay(base).getDay() + 6) % 7));
   const has = new Set([...S.entries, ...S.ghosts].map(e => e.date));
@@ -91,7 +98,7 @@ function home() {
   const spent = of.filter(e => e.type === 'spesa' && !e.ghost).reduce((a, e) => a + e.amount, 0);
   const last = [...S.ghosts.filter(e => e.next && e.date !== S.day), ...S.entries.filter(e => e.date !== S.day).sort(byRecent).slice(0, 5)].sort(byRecent);
   return head() + search() + `<div class="wk"><button data-a="week" data-n="-1" aria-label="${T('Settimana precedente')}">${ico('left')}</button><span>${esc(dfmt(mon, { month: 'long', year: 'numeric' }))}</span><button data-a="week" data-n="1" aria-label="${T('Settimana successiva')}">${ico('right')}</button></div><div class="days">${strip}</div>` + balanceCard() +
-    `<section class="card"><div class="m"><span class="pill">${esc(dfmt(m + '-01', { month: 'long' }))}</span><span>${T('Totale di entrambi')}</span></div><div class="r"><span class="t">${T('Spese')}</span><span class="t num neg">${fmt(t.spese)}</span></div><div class="r"><span class="s">${T('Casa {0} · Quotidiane {1}', fmt(t.casa), fmt(t.giorno))}</span></div><div class="r" style="margin-top:8px"><span class="s">${T('Ricavi')}</span><span class="num pos">${fmt(t.ricavi, true)}</span></div><button class="bt" data-a="add">${T('Aggiungi spesa')}</button></section>` +
+    `<section class="card"><div class="m"><span class="pill">${esc(dfmt(m + '-01', { month: 'long' }))}</span><span>${T('Totale di entrambi')}</span></div><div class="r"><span class="t">${T('Spese')}</span><span class="t num neg">${fmt(t.spese)}</span></div><div class="r"><span class="s">${T('Casa {0} · Quotidiane {1}', fmt(t.casa), fmt(t.giorno))}</span></div><div class="r" style="margin-top:8px"><span class="s">${T('Ricavi')}</span><span class="num pos">${fmt(t.ricavi, true)}</span></div>${limitBar(t.spese)}<button class="bt" data-a="add">${T('Aggiungi spesa')}</button></section>` +
     `<div class="sec"><h2>${esc(dayName(S.day))}</h2>${spent ? `<span class="num neg">${fmt(spent)}</span>` : ''}</div>${of.length ? of.map(e => row(e)).join('') : `<p class="empty">${T('Nessun movimento in questo giorno.')}</p>`}` +
     (last.length ? `<div class="sec"><h2>${T('Altri movimenti')}</h2><button data-a="nav" data-v="list">${T('Vedi tutti')}</button></div>${last.map(e => row(e, true)).join('')}` : '');
 }
@@ -285,7 +292,7 @@ function showNews() {
 }
 function settings() {
   const o = 1 - me, joined = (S.house.joined || []).includes(S.house.emails[o]);
-  openSheet(T('Impostazioni'), `<form id="name"><label class="f"><span>${T('Il tuo nome')}</span><input name="name" maxlength="20" value="${esc(person(me).name)}" required></label><button class="bt">${T('Salva nome')}</button></form><span class="lb" style="margin-top:18px">${T('Lingua')}</span>${langSeg()}<div style="margin-top:16px"><div class="kv"><span>${T('Il tuo account')}</span><b>${esc(S.user.email)}</b></div><div class="kv"><span>${T('Account collegato')}</span><b>${esc(S.house.emails[o])}<br><small class="mut">${joined ? T('Attivo') : T("Non ha ancora effettuato l'accesso")}</small></b></div></div><button class="bt no" data-a="logout" style="margin-top:10px">${T('Esci da questo dispositivo')}</button>`);
+  openSheet(T('Impostazioni'), `<form id="name"><label class="f"><span>${T('Il tuo nome')}</span><input name="name" maxlength="20" value="${esc(person(me).name)}" required></label><button class="bt">${T('Salva nome')}</button></form><button class="bt gh" data-a="limit" style="margin-top:12px">${T('Limite di spesa mensile')}</button><span class="lb" style="margin-top:18px">${T('Lingua')}</span>${langSeg()}<div style="margin-top:16px"><div class="kv"><span>${T('Il tuo account')}</span><b>${esc(S.user.email)}</b></div><div class="kv"><span>${T('Account collegato')}</span><b>${esc(S.house.emails[o])}<br><small class="mut">${joined ? T('Attivo') : T("Non ha ancora effettuato l'accesso")}</small></b></div></div><button class="bt no" data-a="logout" style="margin-top:10px">${T('Esci da questo dispositivo')}</button>`);
 }
 
 /* ---------- eventi ---------- */
@@ -304,6 +311,7 @@ const actions = {
     if (sheet.open) settings();
   },
   yes: d => resolve(d, 'confirm'), skip: d => resolve(d, 'skip'),
+  limit: limitSheet, nolimit: () => { store.setLimit(null).catch(fail); closeSheet(); toast(T('Limite tolto')); },
   add: () => startForm(null), close: closeSheet, news: showNews, settings,
   settle: () => { const { b } = balanceText(); startForm(null, { type: 'saldo', paidBy: b > 0 ? 1 - me : me, amountText: toInput(Math.abs(b)), date: today() }); },
   open: d => detail(d.id), edit: d => startForm(S.all.find(e => e.id === d.id)),
@@ -333,6 +341,11 @@ document.addEventListener('submit', async ev => {
   ev.preventDefault();
   if (ev.target.id === 'entry') return submitEntry();
   if (ev.target.id === 'name') { const n = ev.target.name.value.trim(); if (!n) return; rename(n); closeSheet(); return; }
+  if (ev.target.id === 'limit') {
+    const amount = parseAmount(ev.target.max.value);
+    if (!amount) { $('.err', ev.target).textContent = T('Inserisci un importo valido, ad esempio 12,50.'); return; }
+    store.setLimit({ amount, by: me }).catch(fail); closeSheet(); toast(T('Limite salvato')); return;
+  }
   if (ev.target.id === 'who') { const n = ev.target.nome.value.trim(); if (n) rename(n); return; }
   if (ev.target.id === 'link') {
     const other = ev.target.email.value.trim().toLowerCase(), err = $('.err', ev.target);
@@ -359,9 +372,23 @@ function resolve(d, kind) {
 function drawDue() {
   openSheet(T('Spese da confermare'), `<p class="mut">${T('Sono arrivate alla data prevista. Entrano nei conti solo se le confermi.')}</p>` + due().map(e => `<div class="ask"><div class="r"><b>${esc(title(e))}</b><b class="num neg">${fmt(e.amount)}</b></div><span class="mut">${esc(dfmt(e.date, { day: 'numeric', month: 'long' }))} · ${esc(nm(e.paidBy))}</span>${choice(e)}</div>`).join('') + `<button class="bt no" data-a="close">${T('Più tardi')}</button>`);
 }
+function limitSheet() {
+  const L = S.house.limit || {};
+  openSheet(T('Limite di spesa mensile'), `<p class="mut">${T('Vale per la somma delle spese di entrambi, ogni mese. Riceverete un avviso all\'80% e uno al superamento.')}</p>${L.amount ? `<p class="mut" style="margin-top:8px">${T('Impostato da {0}.', esc(L.by === me ? T('te') : person(L.by).name))}</p>` : ''}<form id="limit" novalidate><div class="amt"><label for="lim">€</label><input id="lim" name="max" inputmode="decimal" autocomplete="off" placeholder="0,00" aria-label="${T('Importo in euro')}" value="${L.amount ? toInput(L.amount) : ''}"></div><p class="err" role="alert"></p><button class="bt">${T('Salva limite')}</button></form>${L.amount ? `<button class="bt no" data-a="nolimit">${T('Togli il limite')}</button>` : ''}`);
+}
+// Avviso all'80% e al superamento: una volta per mese e per soglia, su ciascun telefono.
+function warn() {
+  const max = limit(); if (!max) return;
+  const month = today().slice(0, 7), spent = monthTotals(S.entries, month).spese, lv = limitLevel(spent, max), key = 'ksspese_limit_' + S.user.email, tag = month + ':' + max + ':';
+  let old = 0;
+  try { const s = localStorage.getItem(key) || ''; if (s.startsWith(tag)) old = +s.slice(tag.length); if (old !== lv) localStorage.setItem(key, tag + lv); } catch { if (S.warned === tag + lv) return; S.warned = tag + lv; }
+  if (lv <= old) return;
+  openSheet(lv === 2 ? T('Limite superato') : T('Avete raggiunto l\'80% del limite'), `<p class="big num neg">${fmt(spent)}</p><p class="mut" style="text-align:center;margin-bottom:6px">${T('spesi questo mese su un limite di {0}', fmt(max))}</p>${limitBar(spent).replace('<button class="lim" data-a="limit">', '<div class="lim">').replace(/<\/button>$/, '</div>')}<button class="bt" data-a="close" style="margin-top:18px">${T('Ho capito')}</button>`);
+}
 // Alla prima apertura del giorno chiede conferma delle spese arrivate a scadenza.
 function ask() {
-  if (S.asked === today() || S.view !== 'home' || S.pending || sheet.open || !due().length) return;
+  if (sheet.open || !S.greeted || !S.entries) return;
+  if (S.asked === today() || S.view !== 'home' || S.pending || !due().length) return warn();
   S.asked = today(); S.asking = true; drawDue();
 }
 
