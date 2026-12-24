@@ -117,6 +117,10 @@ dialog::backdrop{background:rgba(0,0,0,.66)}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 .wel{display:flex;flex-direction:column;justify-content:flex-end;min-height:calc(100dvh - 130px)}
 .wel h1{font-size:38px;line-height:1.08;letter-spacing:-.6px;margin-bottom:14px;text-wrap:balance}.wel p{color:#d9d0ca;margin-bottom:22px;max-width:36ch}
+.hey{position:fixed;inset:0;z-index:6;background:var(--grad);display:flex;flex-direction:column;justify-content:center;padding:calc(var(--st) + 24px) max(24px,calc(50vw - 216px)) calc(var(--sb) + 24px)}
+.hey h1{font-size:42px;line-height:1.1;letter-spacing:-.8px;overflow-wrap:anywhere}.hey p{margin:12px 0 24px;font-size:16px;max-width:34ch}
+.hey input{height:56px;border:0;border-radius:12px;background:#fff;color:#1a1a1a;font-size:20px;font-weight:500;padding:0 16px;margin-bottom:12px;color-scheme:light}
+.hey .bt{min-height:52px}
 .goo{background:#fff;color:#1f1f1f;display:flex;align-items:center;justify-content:center;gap:10px;min-height:50px}
 @media (min-width:481px){#app{background:none}body{background:#000 radial-gradient(75% 320px at 32% 0,#b4610c 0,#6d3208 38%,#1d0c04 72%,transparent 100%) no-repeat}}
 @media (prefers-reduced-motion:no-preference){dialog[open]{animation:up .22s ease-out}@keyframes up{from{transform:translateY(40px);opacity:0}}}

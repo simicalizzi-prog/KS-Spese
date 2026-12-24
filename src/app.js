@@ -131,20 +131,36 @@ function balances() {
 const NAV = [['home', 'home', 'Home'], ['list', 'list', 'Movimenti'], ['add', 'plus', 'Aggiungi'], ['stats', 'chart', 'Statistiche'], ['bal', 'swap', 'Saldi']];
 const nav = () => `<nav aria-label="Principale">${NAV.map(([v, i, n]) => `<button ${v === 'add' ? 'data-a="add"' : `data-a="nav" data-v="${v}"`} aria-label="${n}" ${S.view === v ? 'aria-current="page"' : ''}>${ico(i)}</button>`).join('')}</nav>`;
 
+const NAME = 'ksspese_name';
+const saved = () => { try { return localStorage.getItem(NAME) || ''; } catch { return ''; } };
+const remember = n => { try { n ? localStorage.setItem(NAME, n) : localStorage.removeItem(NAME); } catch { /* memoria non disponibile */ } };
+// Saluto a tutto schermo: copre il caricamento e resta visibile almeno 1,2 secondi.
+function hello(name) {
+  if (!S.hello) { S.hello = true; setTimeout(() => { S.greeted = true; render(); }, 1200); }
+  if (!$('.hey h1') || $('#who') || $('.hey h1').textContent !== 'Ciao, ' + name) $('#app').innerHTML = `<div class="hey"><h1>Ciao, ${esc(name)}</h1></div>`;
+}
+const loading = () => { if (saved()) hello(saved()); else $('#app').innerHTML = '<p class="loading">Caricamento…</p>'; };
+const rename = name => store.updatePerson(me, { ...person(me), name, photo: person(me).photo || S.user.photo || '', named: true }, [...new Set([...(S.house.joined || []), S.user.email])]).catch(fail);
+
 function render() {
   const app = $('#app');
   if (!store) { app.innerHTML = `<div class="wel"><h1>Configurazione da completare</h1><p>Mancano i dati Firebase in config.js. Intanto puoi provare l'app con dati di esempio.</p><a class="bt" href="?demo" style="text-decoration:none">Apri la demo</a></div>`; return; }
-  if (S.user === undefined) { app.innerHTML = '<p class="loading">Caricamento…</p>'; return; }
+  if (S.user === undefined) return loading();
   if (!S.user) {
     app.innerHTML = `<div class="wel"><h1>I vostri conti, in un posto solo.</h1><p>Spese di casa, spese di ogni giorno e stipendi. Condivisi tra due account Google.</p><p class="err" role="alert">${esc(S.error)}</p><button class="bt goo" data-a="login">${GOOGLE}Accedi con Google</button></div>`; return;
   }
   if (S.error) { app.innerHTML = `<div class="wel"><h1>Accesso non riuscito</h1><p>${esc(S.error)}</p><button class="bt" data-a="reload">Riprova</button><button class="bt no" data-a="logout">Usa un altro account</button></div>`; return; }
-  if (S.house === undefined) { app.innerHTML = '<p class="loading">Caricamento…</p>'; return; }
+  if (S.house === undefined) return loading();
   if (S.house === null) {
     if ($('#link')) return;
     app.innerHTML = `<form class="wel" id="link"><h1>Collega l'altro account</h1><p>Hai effettuato l'accesso come ${esc(S.user.email)}. Inserisci l'indirizzo Gmail della persona con cui dividi le spese.</p><label class="f"><span>Gmail dell'altra persona</span><input name="email" type="email" inputmode="email" autocapitalize="none" autocomplete="off" placeholder="nome@gmail.com" required></label><p class="err" role="alert"></p><button class="bt">Collega gli account</button><button type="button" class="bt no" data-a="logout">Esci</button></form>`; return;
   }
-  if (!S.entries) { app.innerHTML = '<p class="loading">Caricamento…</p>'; return; }
+  if (!person(me).named) {
+    if ($('#who')) return;
+    app.innerHTML = `<form class="hey" id="who"><h1>Come ti chiami?</h1><p>È il nome che vedrà l'altra persona nei conti condivisi e nelle quote di spesa.</p><input name="nome" aria-label="Il tuo nome" maxlength="20" autocomplete="given-name" autocapitalize="words" enterkeyhint="done" value="${esc(S.user.name)}" required><button class="bt dk">Continua</button></form>`; return;
+  }
+  remember(person(me).name);
+  if (!S.entries || !S.greeted) return hello(person(me).name);
   const foc = document.activeElement && document.activeElement.id === 'q', pos = foc && document.activeElement.selectionStart;
   app.innerHTML = ({ home, list: listView, stats, bal: balances })[S.view]() + nav();
   if (foc) { const q = $('#q'); if (q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch { /* tipo non supportato */ } } }
@@ -260,14 +276,14 @@ function showNews() {
 }
 function settings() {
   const o = 1 - me, joined = (S.house.joined || []).includes(S.house.emails[o]);
-  openSheet('Impostazioni', `<form id="name"><label class="f"><span>Il tuo nome</span><input name="name" maxlength="30" value="${esc(person(me).name)}" required></label><button class="bt">Salva nome</button></form><div style="margin-top:16px"><div class="kv"><span>Il tuo account</span><b>${esc(S.user.email)}</b></div><div class="kv"><span>Account collegato</span><b>${esc(S.house.emails[o])}<br><small class="mut">${joined ? 'Attivo' : 'Non ha ancora effettuato l\'accesso'}</small></b></div></div><button class="bt no" data-a="logout" style="margin-top:10px">Esci da questo dispositivo</button>`);
+  openSheet('Impostazioni', `<form id="name"><label class="f"><span>Il tuo nome</span><input name="name" maxlength="20" value="${esc(person(me).name)}" required></label><button class="bt">Salva nome</button></form><div style="margin-top:16px"><div class="kv"><span>Il tuo account</span><b>${esc(S.user.email)}</b></div><div class="kv"><span>Account collegato</span><b>${esc(S.house.emails[o])}<br><small class="mut">${joined ? 'Attivo' : 'Non ha ancora effettuato l\'accesso'}</small></b></div></div><button class="bt no" data-a="logout" style="margin-top:10px">Esci da questo dispositivo</button>`);
 }
 
 /* ---------- eventi ---------- */
 const go = v => { S.view = v; render(); scrollTo(0, 0); };
 const actions = {
   login: () => store.login(), reload: () => location.reload(),
-  logout: async () => { closeSheet(); await store.logout(); S.error = ''; },
+  logout: async () => { closeSheet(); remember(''); S.hello = S.greeted = false; await store.logout(); S.error = ''; },
   nav: d => { if (d.v !== 'list') S.q = ''; go(d.v); },
   day: d => { S.day = d.d; render(); }, week: d => { S.week += +d.n; const days = +d.n * 7; S.day = addDays(S.day, days); render(); },
   month: d => { S.month = addMonths(S.month, +d.n); render(); }, setmonth: d => { S.month = d.m; render(); },
@@ -300,7 +316,8 @@ document.addEventListener('change', async ev => {
 document.addEventListener('submit', async ev => {
   ev.preventDefault();
   if (ev.target.id === 'entry') return submitEntry();
-  if (ev.target.id === 'name') { const n = ev.target.name.value.trim(); if (!n) return; store.updatePerson(me, { ...person(me), name: n }, S.house.joined).catch(fail); closeSheet(); return; }
+  if (ev.target.id === 'name') { const n = ev.target.name.value.trim(); if (!n) return; rename(n); closeSheet(); return; }
+  if (ev.target.id === 'who') { const n = ev.target.nome.value.trim(); if (n) rename(n); return; }
   if (ev.target.id === 'link') {
     const other = ev.target.email.value.trim().toLowerCase(), err = $('.err', ev.target);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(other)) { err.textContent = 'Inserisci un indirizzo valido.'; return; }

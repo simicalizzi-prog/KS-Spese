@@ -101,7 +101,7 @@ export function demoStore() {
     E('saldo', '', 'saldo', 47500, addDays(m + '01', -15), 1, [47500, 0]),
     E('ricavo', 'Stipendio', 'stipendio', 185000, addDays(m + '01', -20), 0)
   ];
-  let house = { id: 'demo', emails: ['uno@example.com', 'due@example.com'], people: { p0: { name: 'Alex', photo: '' }, p1: { name: 'Sam', photo: '' } }, joined: ['uno@example.com', 'due@example.com'] };
+  let house = { id: 'demo', emails: ['uno@example.com', 'due@example.com'], people: { p0: { name: 'Alex', photo: '', named: true }, p1: { name: 'Sam', photo: '', named: true } }, joined: ['uno@example.com', 'due@example.com'] };
   if (/nuovo/.test(location.search)) house = null;
   const photos = {}; let hc, ec;
   const emit = () => ec && ec([...list], false);
