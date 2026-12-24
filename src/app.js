@@ -98,12 +98,12 @@ function home() {
   const spent = of.filter(e => e.type === 'spesa' && !e.ghost).reduce((a, e) => a + e.amount, 0);
   const last = [...S.ghosts.filter(e => e.next && e.date !== S.day), ...S.entries.filter(e => e.date !== S.day).sort(byRecent).slice(0, 5)].sort(byRecent);
   return head() + search() + `<div class="wk"><button data-a="week" data-n="-1" aria-label="${T('Settimana precedente')}">${ico('left')}</button><span>${esc(dfmt(mon, { month: 'long', year: 'numeric' }))}</span><button data-a="week" data-n="1" aria-label="${T('Settimana successiva')}">${ico('right')}</button></div><div class="days">${strip}</div>` + balanceCard() +
-    `<section class="card"><div class="m"><span class="pill">${esc(dfmt(m + '-01', { month: 'long' }))}</span><span>${T('Totale di entrambi')}</span></div><div class="r"><span class="t">${T('Spese')}</span><span class="t num neg">${fmt(t.spese)}</span></div><div class="r"><span class="s">${T('Casa {0} · Quotidiane {1}', fmt(t.casa), fmt(t.giorno))}</span></div><div class="r" style="margin-top:8px"><span class="s">${T('Ricavi')}</span><span class="num pos">${fmt(t.ricavi, true)}</span></div>${limitBar(t.spese)}<button class="bt" data-a="add">${T('Aggiungi spesa')}</button></section>` +
+    `<section class="card"><div class="m"><span class="pill">${esc(dfmt(m + '-01', { month: 'long' }))}</span><span>${T('Totale di entrambi')}</span></div><div class="r"><span class="t">${T('Uscite')}</span><span class="t num neg">${fmt(t.spese)}</span></div><div class="r"><span class="s">${T('Casa {0} · Quotidiane {1}', fmt(t.casa), fmt(t.giorno))}</span></div><div class="r" style="margin-top:8px"><span class="s">${T('Entrate')}</span><span class="num pos">${fmt(t.ricavi, true)}</span></div>${limitBar(t.spese)}<button class="bt" data-a="add">${T('Aggiungi uscita')}</button></section>` +
     `<div class="sec"><h2>${esc(dayName(S.day))}</h2>${spent ? `<span class="num neg">${fmt(spent)}</span>` : ''}</div>${of.length ? of.map(e => row(e)).join('') : `<p class="empty">${T('Nessun movimento in questo giorno.')}</p>`}` +
     (last.length ? `<div class="sec"><h2>${T('Altri movimenti')}</h2><button data-a="nav" data-v="list">${T('Vedi tutti')}</button></div>${last.map(e => row(e, true)).join('')}` : '');
 }
 const monthBar = () => `<div class="mon"><button data-a="month" data-n="-1" aria-label="${T('Mese precedente')}">${ico('left')}</button><h1>${esc(dfmt(S.month + '-01', { month: 'long', year: 'numeric' }))}</h1><button data-a="month" data-n="1" aria-label="${T('Mese successivo')}">${ico('right')}</button></div>`;
-const FILTERS = [['tutto', 'Tutto'], ['casa', 'Casa'], ['giorno', 'Quotidiane'], ['ricavo', 'Ricavi'], ['saldo', 'Saldi']];
+const FILTERS = [['tutto', 'Tutto'], ['casa', 'Casa'], ['giorno', 'Quotidiane'], ['ricavo', 'Entrate'], ['saldo', 'Saldi']];
 
 function results() {
   const q = S.q.trim().toLowerCase();
@@ -126,10 +126,10 @@ function stats() {
   const cats = Object.entries(t.cats).sort((a, b) => b[1] - a[1]), top = cats.length ? cats[0][1] : 1, net = t.ricavi - t.spese;
   const seg = [[null, T('Insieme')], [me, T('Tu')], [1 - me, person(1 - me).name]];
   return monthBar() + `<div class="seg">${seg.map(([v, n]) => `<button data-a="who" data-w="${v}" aria-pressed="${S.who === v}">${esc(n)}</button>`).join('')}</div>
-  <div class="tri"><div class="card"><span class="s">${T('Spese')}</span><b class="num neg">${fmt(t.spese)}</b></div><div class="card"><span class="s">${T('Ricavi')}</span><b class="num pos">${fmt(t.ricavi)}</b></div></div>
-  <section class="card ${net >= 0 ? 'hot' : ''}"><div class="r"><span class="t">${net >= 0 ? T('Rimane') : T('Oltre i ricavi')}</span><span class="t num">${fmt(Math.abs(net))}</span></div><div class="r"><span class="s">${T(S.who === null ? T('Ricavi meno spese del mese') : T('Ricavi meno quota di spese del mese'))}</span></div></section>
-  <section class="card"><h2>${T('Ultimi sei mesi')}</h2><div class="cols">${months.map((m, i) => `<button data-a="setmonth" data-m="${m}" aria-pressed="${m === S.month}" aria-label="${esc(dfmt(m + '-01', { month: 'long' }))}: ${T('spese {0}, ricavi {1}', fmt(all[i].spese), fmt(all[i].ricavi))}"><span class="p"><i style="height:${all[i].spese / max * 100}%"></i><i class="in" style="height:${all[i].ricavi / max * 100}%"></i></span>${esc(dfmt(m + '-01', { month: 'short' }))}</button>`).join('')}</div><div class="lg"><span><i></i>${T('Spese')}</span><span><i class="in"></i>${T('Ricavi')}</span></div></section>
-  <div class="sec"><h2>${T('Spese per categoria')}</h2></div>${cats.length ? cats.map(([c, v]) => `<div class="bar"><div class="r"><span>${esc(T(catOf(c).name))}</span><span class="num">${fmt(v)} · ${Math.round(v / t.spese * 100)}%</span></div><div class="trk"><i class="${catOf(c).area}" style="width:${v / top * 100}%"></i></div></div>`).join('') : `<p class="empty">${T('Nessuna spesa in questo mese.')}</p>`}`;
+  <div class="tri"><div class="card"><span class="s">${T('Uscite')}</span><b class="num neg">${fmt(t.spese)}</b></div><div class="card"><span class="s">${T('Entrate')}</span><b class="num pos">${fmt(t.ricavi)}</b></div></div>
+  <section class="card ${net >= 0 ? 'hot' : ''}"><div class="r"><span class="t">${net >= 0 ? T('Guadagno') : T('Perdita')}</span><span class="t num">${fmt(Math.abs(net))}</span></div><div class="r"><span class="s">${T(S.who === null ? T('Entrate meno uscite del mese') : T('Entrate meno quota di uscite del mese'))}</span></div></section>
+  <section class="card"><h2>${T('Ultimi sei mesi')}</h2><div class="cols">${months.map((m, i) => `<button data-a="setmonth" data-m="${m}" aria-pressed="${m === S.month}" aria-label="${esc(dfmt(m + '-01', { month: 'long' }))}: ${T('uscite {0}, entrate {1}', fmt(all[i].spese), fmt(all[i].ricavi))}"><span class="p"><i style="height:${all[i].spese / max * 100}%"></i><i class="in" style="height:${all[i].ricavi / max * 100}%"></i></span>${esc(dfmt(m + '-01', { month: 'short' }))}</button>`).join('')}</div><div class="lg"><span><i></i>${T('Uscite')}</span><span><i class="in"></i>${T('Entrate')}</span></div></section>
+  <div class="sec"><h2>${T('Uscite per categoria')}</h2></div>${cats.length ? cats.map(([c, v]) => `<div class="bar"><div class="r"><span>${esc(T(catOf(c).name))}</span><span class="num">${fmt(v)} · ${Math.round(v / t.spese * 100)}%</span></div><div class="trk"><i class="${catOf(c).area}" style="width:${v / top * 100}%"></i></div></div>`).join('') : `<p class="empty">${T('Nessuna uscita in questo mese.')}</p>`}`;
 }
 function balances() {
   const l = S.entries.filter(e => e.type === 'saldo').sort(byRecent);
@@ -158,23 +158,23 @@ function render() {
   if (!store) { app.innerHTML = `<div class="wel"><h1>${T('Configurazione da completare')}</h1><p>${T("Mancano i dati Firebase in config.js. Intanto puoi provare l'app con dati di esempio.")}</p><a class="bt" href="?demo" style="text-decoration:none">${T('Apri la demo')}</a></div>`; return; }
   if (S.user === undefined) return loading();
   if (!S.user) {
-    app.innerHTML = `<div class="wel"><h1>${T('I vostri conti, in un posto solo.')}</h1><p>${T('Spese di casa, spese di ogni giorno e stipendi. Condivisi tra due account Google.')}</p><p class="err" role="alert">${esc(S.error)}</p><button class="bt goo" data-a="login">${GOOGLE}${T('Accedi con Google')}</button>${langSeg()}</div>`; return;
+    app.innerHTML = `<div class="wel"><h1>${T('I vostri conti, in un posto solo.')}</h1><p>${T('Entrate e uscite di casa e di ogni giorno, condivise tra due account Google.')}</p><p class="err" role="alert">${esc(S.error)}</p><button class="bt goo" data-a="login">${GOOGLE}${T('Accedi con Google')}</button>${langSeg()}</div>`; return;
   }
   if (S.error) { app.innerHTML = `<div class="wel"><h1>${T('Accesso non riuscito')}</h1><p>${esc(S.error)}</p><button class="bt" data-a="reload">${T('Riprova')}</button><button class="bt no" data-a="logout">${T('Usa un altro account')}</button></div>`; return; }
   if (S.house === undefined) return loading();
   if (S.house === null) {
     if ($('#link')) return;
-    app.innerHTML = `<form class="wel" id="link"><h1>${T("Collega l'altro account")}</h1><p>${T("Hai effettuato l'accesso come {0}. Inserisci l'indirizzo Gmail della persona con cui dividi le spese.", esc(S.user.email))}</p><label class="f"><span>${T("Gmail dell'altra persona")}</span><input name="email" type="email" inputmode="email" autocapitalize="none" autocomplete="off" placeholder="${T('nome@gmail.com')}" required></label><p class="err" role="alert"></p><button class="bt">${T('Collega gli account')}</button><button type="button" class="bt no" data-a="logout">${T('Esci')}</button></form>`; return;
+    app.innerHTML = `<form class="wel" id="link"><h1>${T("Collega l'altro account")}</h1><p>${T("Hai effettuato l'accesso come {0}. Inserisci l'indirizzo Gmail della persona con cui dividi le uscite.", esc(S.user.email))}</p><label class="f"><span>${T("Gmail dell'altra persona")}</span><input name="email" type="email" inputmode="email" autocapitalize="none" autocomplete="off" placeholder="${T('nome@gmail.com')}" required></label><p class="err" role="alert"></p><button class="bt">${T('Collega gli account')}</button><button type="button" class="bt no" data-a="logout">${T('Esci')}</button></form>`; return;
   }
   if (!person(me).named) {
     if ($('#who')) return;
-    app.innerHTML = `<form class="hey" id="who"><h1>${T('Come ti chiami?')}</h1><p>${T("È il nome che vedrà l'altra persona nei conti condivisi e nelle quote di spesa.")}</p><input name="nome" aria-label="${T('Il tuo nome')}" maxlength="20" autocomplete="given-name" autocapitalize="words" enterkeyhint="done" value="${esc(S.user.name)}" required><button class="bt dk">${T('Continua')}</button>${langSeg()}</form>`; return;
+    app.innerHTML = `<form class="hey" id="who"><h1>${T('Come ti chiami?')}</h1><p>${T("È il nome che vedrà l'altra persona nei conti condivisi e nelle quote delle uscite.")}</p><input name="nome" aria-label="${T('Il tuo nome')}" maxlength="20" autocomplete="given-name" autocapitalize="words" enterkeyhint="done" value="${esc(S.user.name)}" required><button class="bt dk">${T('Continua')}</button>${langSeg()}</form>`; return;
   }
   remember(person(me).name);
   if (!S.entries || !S.greeted) return hello(person(me).name);
   const foc = document.activeElement && document.activeElement.id === 'q', pos = foc && document.activeElement.selectionStart;
   app.innerHTML = ({ home, list: listView, stats, bal: balances })[S.view]() + nav();
-  ask();
+  ask(); tell();
   if (foc) { const q = $('#q'); if (q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch { /* tipo non supportato */ } } }
 }
 
@@ -199,8 +199,8 @@ function drawForm() {
   const people = [[me, T('Tu')], [1 - me, person(1 - me).name]];
   const label = { spesa: T('Chi ha pagato'), ricavo: T('Chi ha ricevuto'), saldo: T('Chi restituisce i soldi') }[f.type];
   const old = $('.bd', sheet), top = old ? old.scrollTop : 0;
-  openSheet(T((edit ? 'Modifica ' : f.type === 'spesa' ? 'Nuova ' : 'Nuovo ') + (f.type === 'saldo' ? 'rimborso' : f.type)), `<form id="entry" novalidate>
-  ${edit || f.type === 'saldo' ? '' : seg('ftype', [['spesa', T('Spesa')], ['ricavo', T('Ricavo')]], f.type)}
+  openSheet(T((edit ? 'Modifica ' : f.type === 'saldo' ? 'Nuovo ' : 'Nuova ') + { spesa: 'uscita', ricavo: 'entrata', saldo: 'rimborso' }[f.type]), `<form id="entry" novalidate>
+  ${edit || f.type === 'saldo' ? '' : seg('ftype', [['spesa', T('Uscita')], ['ricavo', T('Entrata')]], f.type)}
   <div class="amt"><label for="amt">€</label><input id="amt" name="amount" inputmode="decimal" autocomplete="off" placeholder="0,00" aria-label="${T('Importo in euro')}" value="${esc(f.amountText)}"></div>
   <label class="f"><span>${T('Descrizione')}</span><input name="description" maxlength="200" autocomplete="off" placeholder="${f.type === 'ricavo' ? T('Es. stipendio di dicembre') : f.type === 'saldo' ? T('Facoltativa') : T('Es. spesa al mercato')}" value="${esc(f.description)}"></label>
   ${f.type === 'spesa' ? seg('farea', [['giorno', T('Quotidiana')], ['casa', T('Casa')]], f.area) : ''}
@@ -250,7 +250,7 @@ async function submitEntry() {
   if (f.confirmed) e.confirmed = true;
   store.save(e, photo).catch(fail); // senza rete resta in coda e parte alla riconnessione
   closeSheet();
-  toast(navigator.onLine ? T('Salvato') : T('Salvato sul telefono, si sincronizza appena torna la rete'));
+  if (f.id || !navigator.onLine) toast(navigator.onLine ? T('Salvato') : T('Salvato sul telefono, si sincronizza appena torna la rete'));
 }
 
 async function shrink(file) {
@@ -292,14 +292,14 @@ function showNews() {
 }
 function settings() {
   const o = 1 - me, joined = (S.house.joined || []).includes(S.house.emails[o]);
-  openSheet(T('Impostazioni'), `<form id="name"><label class="f"><span>${T('Il tuo nome')}</span><input name="name" maxlength="20" value="${esc(person(me).name)}" required></label><button class="bt">${T('Salva nome')}</button></form><button class="bt gh" data-a="limit" style="margin-top:12px">${T('Limite di spesa mensile')}</button><span class="lb" style="margin-top:18px">${T('Lingua')}</span>${langSeg()}<div style="margin-top:16px"><div class="kv"><span>${T('Il tuo account')}</span><b>${esc(S.user.email)}</b></div><div class="kv"><span>${T('Account collegato')}</span><b>${esc(S.house.emails[o])}<br><small class="mut">${joined ? T('Attivo') : T("Non ha ancora effettuato l'accesso")}</small></b></div></div><button class="bt no" data-a="logout" style="margin-top:10px">${T('Esci da questo dispositivo')}</button>`);
+  openSheet(T('Impostazioni'), `<form id="name"><label class="f"><span>${T('Il tuo nome')}</span><input name="name" maxlength="20" value="${esc(person(me).name)}" required></label><button class="bt">${T('Salva nome')}</button></form><button class="bt gh" data-a="limit" style="margin-top:12px">${T('Limite mensile di uscite')}</button><span class="lb" style="margin-top:18px">${T('Lingua')}</span>${langSeg()}<div style="margin-top:16px"><div class="kv"><span>${T('Il tuo account')}</span><b>${esc(S.user.email)}</b></div><div class="kv"><span>${T('Account collegato')}</span><b>${esc(S.house.emails[o])}<br><small class="mut">${joined ? T('Attivo') : T("Non ha ancora effettuato l'accesso")}</small></b></div></div><button class="bt no" data-a="logout" style="margin-top:10px">${T('Esci da questo dispositivo')}</button>`);
 }
 
 /* ---------- eventi ---------- */
 const go = v => { S.view = v; render(); scrollTo(0, 0); };
 const actions = {
   login: () => store.login(), reload: () => location.reload(),
-  logout: async () => { closeSheet(); remember(''); S.hello = S.greeted = false; await store.logout(); S.error = ''; },
+  logout: async () => { closeSheet(); remember(''); S.hello = S.greeted = false; S.known = null; await store.logout(); S.error = ''; },
   nav: d => { if (d.v !== 'list') S.q = ''; go(d.v); },
   day: d => { S.day = d.d; render(); }, week: d => { S.week += +d.n; const days = +d.n * 7; S.day = addDays(S.day, days); render(); },
   month: d => { S.month = addMonths(S.month, +d.n); render(); }, setmonth: d => { S.month = d.m; render(); },
@@ -312,6 +312,7 @@ const actions = {
   },
   yes: d => resolve(d, 'confirm'), skip: d => resolve(d, 'skip'),
   limit: limitSheet, nolimit: () => { store.setLimit(null).catch(fail); closeSheet(); toast(T('Limite tolto')); },
+  ban: d => { hideBan(); if (form) return; d.id ? detail(d.id) : showNews(); },
   add: () => startForm(null), close: closeSheet, news: showNews, settings,
   settle: () => { const { b } = balanceText(); startForm(null, { type: 'saldo', paidBy: b > 0 ? 1 - me : me, amountText: toInput(Math.abs(b)), date: today() }); },
   open: d => detail(d.id), edit: d => startForm(S.all.find(e => e.id === d.id)),
@@ -370,11 +371,11 @@ function resolve(d, kind) {
   if (!S.asking) closeSheet();
 }
 function drawDue() {
-  openSheet(T('Spese da confermare'), `<p class="mut">${T('Sono arrivate alla data prevista. Entrano nei conti solo se le confermi.')}</p>` + due().map(e => `<div class="ask"><div class="r"><b>${esc(title(e))}</b><b class="num neg">${fmt(e.amount)}</b></div><span class="mut">${esc(dfmt(e.date, { day: 'numeric', month: 'long' }))} · ${esc(nm(e.paidBy))}</span>${choice(e)}</div>`).join('') + `<button class="bt no" data-a="close">${T('Più tardi')}</button>`);
+  openSheet(T('Uscite da confermare'), `<p class="mut">${T('Sono arrivate alla data prevista. Entrano nei conti solo se le confermi.')}</p>` + due().map(e => `<div class="ask"><div class="r"><b>${esc(title(e))}</b><b class="num neg">${fmt(e.amount)}</b></div><span class="mut">${esc(dfmt(e.date, { day: 'numeric', month: 'long' }))} · ${esc(nm(e.paidBy))}</span>${choice(e)}</div>`).join('') + `<button class="bt no" data-a="close">${T('Più tardi')}</button>`);
 }
 function limitSheet() {
   const L = S.house.limit || {};
-  openSheet(T('Limite di spesa mensile'), `<p class="mut">${T('Vale per la somma delle spese di entrambi, ogni mese. Riceverete un avviso all\'80% e uno al superamento.')}</p>${L.amount ? `<p class="mut" style="margin-top:8px">${T('Impostato da {0}.', esc(L.by === me ? T('te') : person(L.by).name))}</p>` : ''}<form id="limit" novalidate><div class="amt"><label for="lim">€</label><input id="lim" name="max" inputmode="decimal" autocomplete="off" placeholder="0,00" aria-label="${T('Importo in euro')}" value="${L.amount ? toInput(L.amount) : ''}"></div><p class="err" role="alert"></p><button class="bt">${T('Salva limite')}</button></form>${L.amount ? `<button class="bt no" data-a="nolimit">${T('Togli il limite')}</button>` : ''}`);
+  openSheet(T('Limite mensile di uscite'), `<p class="mut">${T("Vale per la somma delle uscite di entrambi, ogni mese. Riceverete un avviso all'80% e uno al superamento.")}</p>${L.amount ? `<p class="mut" style="margin-top:8px">${T('Impostato da {0}.', esc(L.by === me ? T('te') : person(L.by).name))}</p>` : ''}<form id="limit" novalidate><div class="amt"><label for="lim">€</label><input id="lim" name="max" inputmode="decimal" autocomplete="off" placeholder="0,00" aria-label="${T('Importo in euro')}" value="${L.amount ? toInput(L.amount) : ''}"></div><p class="err" role="alert"></p><button class="bt">${T('Salva limite')}</button></form>${L.amount ? `<button class="bt no" data-a="nolimit">${T('Togli il limite')}</button>` : ''}`);
 }
 // Avviso all'80% e al superamento: una volta per mese e per soglia, su ciascun telefono.
 function warn() {
@@ -383,8 +384,26 @@ function warn() {
   let old = 0;
   try { const s = localStorage.getItem(key) || ''; if (s.startsWith(tag)) old = +s.slice(tag.length); if (old !== lv) localStorage.setItem(key, tag + lv); } catch { if (S.warned === tag + lv) return; S.warned = tag + lv; }
   if (lv <= old) return;
-  openSheet(lv === 2 ? T('Limite superato') : T('Avete raggiunto l\'80% del limite'), `<p class="big num neg">${fmt(spent)}</p><p class="mut" style="text-align:center;margin-bottom:6px">${T('spesi questo mese su un limite di {0}', fmt(max))}</p>${limitBar(spent).replace('<button class="lim" data-a="limit">', '<div class="lim">').replace(/<\/button>$/, '</div>')}<button class="bt" data-a="close" style="margin-top:18px">${T('Ho capito')}</button>`);
+  openSheet(lv === 2 ? T('Limite superato') : T('Avete raggiunto l\'80% del limite'), `<p class="big num neg">${fmt(spent)}</p><p class="mut" style="text-align:center;margin-bottom:6px">${T('usciti questo mese su un limite di {0}', fmt(max))}</p>${limitBar(spent).replace('<button class="lim" data-a="limit">', '<div class="lim">').replace(/<\/button>$/, '</div>')}<button class="bt" data-a="close" style="margin-top:18px">${T('Ho capito')}</button>`);
 }
+// Avviso in alto a entrambi per ogni movimento nuovo: subito se l'app è aperta, altrimenti alla riapertura.
+function tell() {
+  if (!S.all.length) return;
+  const key = 'ksspese_known_' + S.user.email; let old = S.known;
+  try { old = old || JSON.parse(localStorage.getItem(key)); } catch { /* memoria non disponibile */ }
+  const fresh = old ? S.all.filter(e => !old.includes(e.id)) : [];
+  if (old && !fresh.length && old.length === S.all.length) { S.known = old; return; }
+  S.known = S.all.map(e => e.id);
+  try { localStorage.setItem(key, JSON.stringify(S.known)); } catch { /* memoria non disponibile */ }
+  if (!fresh.length) return;
+  const e = fresh[0], one = fresh.length === 1, what = { spesa: "un'uscita", ricavo: "un'entrata", saldo: 'un rimborso' }[e.type], c = catOf(e.category);
+  const b = $('#ban');
+  b.dataset.id = one ? e.id : '';
+  b.innerHTML = `<span class="ic ${e.type === 'saldo' ? 'saldo' : c.area}">${ico(!one ? 'bell' : e.type === 'saldo' ? 'swap' : c.icon)}</span><span class="x"><b>${one ? (e.by === me ? T('Hai inserito ' + what) : T('{0} ha inserito ' + what, esc(person(e.by).name))) : T('{0} nuovi movimenti', fresh.length)}</b><span>${one ? esc(title(e)) : fresh.slice(0, 3).map(x => esc(title(x))).join(', ')}</span></span>${one ? `<b class="num ${{ ricavo: 'pos', spesa: 'neg' }[e.type] || ''}">${fmt(e.amount, e.type === 'ricavo')}</b>` : ''}`;
+  if (b.showPopover) { try { b.hidePopover(); } catch { /* già chiuso */ } b.showPopover(); }
+  b.classList.add('on'); clearTimeout(tell.t); tell.t = setTimeout(hideBan, 6000);
+}
+function hideBan() { const b = $('#ban'); b.classList.remove('on'); if (b.hidePopover) try { b.hidePopover(); } catch { /* già chiuso */ } }
 // Alla prima apertura del giorno chiede conferma delle spese arrivate a scadenza.
 function ask() {
   if (sheet.open || !S.greeted || !S.entries) return;

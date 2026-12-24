@@ -24,7 +24,7 @@ export const CATEGORIES = {
     ['stipendio', 'Stipendio', 'wallet'],
     ['bonus', 'Bonus / Extra', 'star'],
     ['rimborso', 'Rimborso ricevuto', 'back'],
-    ['ricavo_altro', 'Altro ricavo', 'dots']
+    ['ricavo_altro', 'Altra entrata', 'dots']
   ]
 };
 const INDEX = {};

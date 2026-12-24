@@ -122,6 +122,7 @@ dialog::backdrop{background:rgba(0,0,0,.66)}
 .hey input{height:56px;border:0;border-radius:12px;background:#fff;color:#1a1a1a;font-size:20px;font-weight:500;padding:0 16px;margin-bottom:12px;color-scheme:light}
 .hey .bt{min-height:52px}
 .lim{display:block;width:100%;text-align:left;font-size:13px;color:#d9d6d4;padding:12px 0 0;min-height:36px}.lim .r{display:flex;justify-content:space-between;margin-bottom:6px}.lim .trk{display:block;background:#484848;margin-bottom:5px}.lim i.l0{background:#35a566}.lim i.l1{background:#ffb020}.lim i.l2{background:#ff3126}span.l1{color:#ffc24d}span.l2{color:#ff6a5f;font-weight:700}
+#ban{display:none;position:fixed;inset:calc(var(--st) + 8px) auto auto 50%;transform:translateX(-50%);margin:0;width:min(calc(100vw - 20px),460px);align-items:center;gap:12px;text-align:left;padding:10px 14px 10px 10px;border-radius:16px;background:#3a3432;color:#fff;box-shadow:0 8px 30px rgba(0,0,0,.6);z-index:10}#ban.on{display:flex}#ban .x{flex:1;min-width:0}#ban .x b,#ban .x span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}#ban .x span{font-size:13px;color:#d3cbc6}#ban>.num{color:#fff}#ban .neg{color:#ff6a5f!important}
 .ghost{opacity:.45}
 .ask{border-top:1px solid #333;padding:14px 0 18px;margin-top:14px}.ask .r{display:flex;justify-content:space-between;gap:12px;font-size:17px}.ask .two{margin-top:12px}
 .lang{margin-top:16px}
