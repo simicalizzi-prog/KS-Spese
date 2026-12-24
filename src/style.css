@@ -94,7 +94,7 @@ dialog::backdrop{background:rgba(0,0,0,.66)}
 .amt{display:flex;align-items:center;justify-content:center;gap:8px;font-size:40px;font-weight:700;margin:4px 0 14px}
 .amt input{width:5.4em;background:none;border:0;border-bottom:2px solid var(--line);text-align:left;font-weight:700;outline:0;padding:2px 0;border-radius:0}.amt input:focus{border-color:var(--acc)}
 .cats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
-.cats button{border-radius:11px;background:#262626;min-height:66px;padding:8px 4px;font-size:12.5px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;line-height:1.15}
+.cats button{overflow-wrap:anywhere;border-radius:11px;background:#262626;min-height:66px;padding:8px 4px;font-size:12.5px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;line-height:1.15}
 .cats [aria-pressed=true]{background:var(--btn);font-weight:700}
 .up{display:flex;gap:10px;align-items:center;margin-bottom:16px}
 .up label{flex:1;min-height:48px;border:1px dashed #5a5a5a;border-radius:11px;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;font-size:14px}
@@ -121,6 +121,7 @@ dialog::backdrop{background:rgba(0,0,0,.66)}
 .hey h1{font-size:42px;line-height:1.1;letter-spacing:-.8px;overflow-wrap:anywhere}.hey p{margin:12px 0 24px;font-size:16px;max-width:34ch}
 .hey input{height:56px;border:0;border-radius:12px;background:#fff;color:#1a1a1a;font-size:20px;font-weight:500;padding:0 16px;margin-bottom:12px;color-scheme:light}
 .hey .bt{min-height:52px}
+.lang{margin-top:16px}
 .goo{background:#fff;color:#1f1f1f;display:flex;align-items:center;justify-content:center;gap:10px;min-height:50px}
 @media (min-width:481px){#app{background:none}body{background:#000 radial-gradient(75% 320px at 32% 0,#b4610c 0,#6d3208 38%,#1d0c04 72%,transparent 100%) no-repeat}}
 @media (prefers-reduced-motion:no-preference){dialog[open]{animation:up .22s ease-out}@keyframes up{from{transform:translateY(40px);opacity:0}}}

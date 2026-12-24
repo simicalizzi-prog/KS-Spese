@@ -93,7 +93,6 @@ export function expandRepeat(entry, today, now) {
   out[out.length - 1].repeat = repeat;
   return [base, ...out];
 }
-export const everyText = n => n === 1 ? 'Ogni mese' : `Ogni ${n} mesi`;
 
 export const byRecent = (a, b) => b.date.localeCompare(a.date) || (b.createdAt || 0) - (a.createdAt || 0);
 

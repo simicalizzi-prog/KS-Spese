@@ -1,4 +1,5 @@
-import { CATEGORIES, catOf, parseAmount, fmt, toInput, splitShares, balance, ymd, parseDay, addDays, addMonths, byRecent, monthTotals, nextDate, everyText } from './logic.js';
+import { CATEGORIES, catOf, parseAmount, fmt, toInput, splitShares, balance, ymd, parseDay, addDays, addMonths, byRecent, monthTotals, nextDate } from './logic.js';
+import { T, setLang, getLang, savedLang, locale } from './i18n.js';
 import { firebaseStore, demoStore } from './store.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -40,12 +41,13 @@ const S = { user: undefined, house: undefined, entries: null, pending: false, vi
 let me = 0, stopHouse, stopEntries, form = null;
 
 const person = i => S.house.people['p' + i] || { name: '?' };
-const nm = i => i === me ? 'Tu' : person(i).name;
+const nm = i => i === me ? T('Tu') : person(i).name;
 const initial = i => esc((person(i).name || '?')[0].toUpperCase());
 const avatar = i => { const p = person(i).photo; return `<span class="ava">${/^https:\/\//.test(p || '') ? `<img src="${esc(p)}" alt="" referrerpolicy="no-referrer">` : initial(i)}</span>`; };
-const dfmt = (s, o) => parseDay(s).toLocaleDateString('it-IT', o);
-const dayName = s => s === today() ? 'Oggi' : s === addDays(today(), -1) ? 'Ieri' : dfmt(s, { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, c => c.toUpperCase());
-const title = e => e.type === 'saldo' ? 'Saldo tra voi' : e.description || catOf(e.category).name;
+const dfmt = (s, o) => parseDay(s).toLocaleDateString(locale(), o);
+const everyText = n => n === 1 ? T('Ogni mese') : T('Ogni {0} mesi', n);
+const dayName = s => s === today() ? T('Oggi') : s === addDays(today(), -1) ? T('Ieri') : dfmt(s, { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, c => c.toUpperCase());
+const title = e => e.type === 'saldo' ? T('Saldo tra voi') : e.description || T(catOf(e.category).name);
 const seenKey = () => 'ksspese_seen_' + S.user.email;
 const seen = () => { try { return Number(localStorage.getItem(seenKey())) || 0; } catch { return 0; } };
 const news = () => (S.entries || []).filter(e => e.by !== me).sort((a, b) => (b.updatedAt || b.createdAt) - (a.updatedAt || a.createdAt));
@@ -53,7 +55,7 @@ const news = () => (S.entries || []).filter(e => e.by !== me).sort((a, b) => (b.
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 3000); }
 function fail(e) {
   console.error(e);
-  toast(e.code === 'permission-denied' ? 'Operazione non consentita per questo account.' : 'Salvataggio non riuscito. Riprova.');
+  toast(e.code === 'permission-denied' ? T('Operazione non consentita per questo account.') : T('Salvataggio non riuscito. Riprova.'));
 }
 
 /* ---------- viste ---------- */
@@ -61,23 +63,23 @@ function row(e, withDate) {
   const c = catOf(e.category), inc = e.type === 'ricavo', sal = e.type === 'saldo';
   const cls = sal ? 'saldo' : c.area, icon = sal ? 'swap' : c.icon;
   const when = withDate ? dfmt(e.date, { day: 'numeric', month: 'short' }) + ' · ' : '';
-  const verb = sal ? `${esc(nm(e.paidBy))} → ${esc(nm(1 - e.paidBy).replace('Tu', 'te'))}` : inc ? esc(e.paidBy === me ? 'Ricevuto da te' : 'Ricevuto da ' + nm(e.paidBy)) : esc(e.paidBy === me ? 'Hai pagato tu' : 'Ha pagato ' + nm(e.paidBy));
-  const share = e.type === 'spesa' ? `<span>${e.shares[me] ? 'tua quota ' + fmt(e.shares[me]) : 'non ti riguarda'}</span>` : '';
+  const verb = sal ? `${esc(nm(e.paidBy))} → ${esc(e.paidBy === me ? nm(1 - me) : T('te'))}` : inc ? esc(e.paidBy === me ? T('Ricevuto da te') : T('Ricevuto da ') + nm(e.paidBy)) : esc(e.paidBy === me ? T('Hai pagato tu') : T('Ha pagato ') + nm(e.paidBy));
+  const share = e.type === 'spesa' ? `<span>${e.shares[me] ? T('tua quota ') + fmt(e.shares[me]) : T('non ti riguarda')}</span>` : '';
   return `<button class="row" data-a="open" data-id="${esc(e.id)}"><span class="ic ${cls}">${ico(icon)}</span><span class="x"><b>${esc(title(e))}</b><span>${when}${verb}${e.repeat ? ico('loop', 'clip') : ''}${e.receipt ? ico('clip', 'clip') : ''}</span></span><span class="a"><b class="num ${inc ? 'pos' : ''}">${inc ? fmt(e.amount, true) : fmt(e.amount)}</b>${share}</span></button>`;
 }
 function balanceText() {
   const b = balance(S.entries) * (me === 0 ? 1 : -1), o = person(1 - me).name;
-  return { b, text: b === 0 ? 'Siete in pari' : b > 0 ? `${o} ti deve` : `Devi a ${o}` };
+  return { b, text: b === 0 ? T('Siete in pari') : b > 0 ? T('{0} ti deve', o) : T('Devi a {0}', o) };
 }
 function balanceCard() {
   const { b, text } = balanceText();
-  return `<section class="card hot"><div class="m"><span class="pill">Saldo</span><span>${S.pending ? 'In attesa di sincronizzazione' : 'Aggiornato'}</span></div><div class="r"><span class="t">${esc(text)}</span><span class="t num">${fmt(Math.abs(b))}</span></div><div class="r"><span class="s">Tu e ${esc(person(1 - me).name)}</span></div>${b ? `<button class="bt dk" data-a="settle">${b > 0 ? 'Registra rimborso ricevuto' : 'Salda il debito'}</button>` : ''}</section>`;
+  return `<section class="card hot"><div class="m"><span class="pill">${T('Saldo')}</span><span>${S.pending ? T('In attesa di sincronizzazione') : T('Aggiornato')}</span></div><div class="r"><span class="t">${esc(text)}</span><span class="t num">${fmt(Math.abs(b))}</span></div><div class="r"><span class="s">${T('Tu e {0}', esc(person(1 - me).name))}</span></div>${b ? `<button class="bt dk" data-a="settle">${b > 0 ? T('Registra rimborso ricevuto') : T('Salda il debito')}</button>` : ''}</section>`;
 }
 function head() {
   const n = news()[0], dot = n && (n.updatedAt || n.createdAt) > seen();
-  return `<header class="top">${avatar(me)}<div class="hi"><b>Ciao ${esc(person(me).name)}</b><span>${demo ? 'Dati di esempio' : 'Conti condivisi con ' + esc(person(1 - me).name)}</span></div><button class="ib" data-a="settings" aria-label="Impostazioni">${ico('gear')}</button><button class="ib" data-a="news" aria-label="Novità${dot ? ', ci sono nuovi movimenti' : ''}">${ico('bell')}${dot ? '<i class="dot"></i>' : ''}</button></header>`;
+  return `<header class="top">${avatar(me)}<div class="hi"><b>${T('Ciao')} ${esc(person(me).name)}</b><span>${demo ? T('Dati di esempio') : T('Conti condivisi con ') + esc(person(1 - me).name)}</span></div><button class="ib" data-a="settings" aria-label="${T('Impostazioni')}">${ico('gear')}</button><button class="ib" data-a="news" aria-label="${T('Novità')}${dot ? T(', ci sono nuovi movimenti') : ''}">${ico('bell')}${dot ? '<i class="dot"></i>' : ''}</button></header>`;
 }
-const search = () => `<div class="search">${ico('search')}<input id="q" type="search" placeholder="Cerca un movimento" aria-label="Cerca un movimento" value="${esc(S.q)}" autocomplete="off"><button class="ib" data-a="nav" data-v="list" aria-label="Filtri">${ico('filter')}</button></div>`;
+const search = () => `<div class="search">${ico('search')}<input id="q" type="search" placeholder="${T('Cerca un movimento')}" aria-label="${T('Cerca un movimento')}" value="${esc(S.q)}" autocomplete="off"><button class="ib" data-a="nav" data-v="list" aria-label="${T('Filtri')}">${ico('filter')}</button></div>`;
 
 function home() {
   const base = addDays(today(), S.week * 7), mon = addDays(base, -((parseDay(base).getDay() + 6) % 7));
@@ -87,20 +89,20 @@ function home() {
   const m = S.day.slice(0, 7), t = monthTotals(S.entries, m), of = S.entries.filter(e => e.date === S.day).sort(byRecent);
   const spent = of.filter(e => e.type === 'spesa').reduce((a, e) => a + e.amount, 0);
   const last = S.entries.filter(e => e.date !== S.day).sort(byRecent).slice(0, 5);
-  return head() + search() + `<div class="wk"><button data-a="week" data-n="-1" aria-label="Settimana precedente">${ico('left')}</button><span>${esc(dfmt(mon, { month: 'long', year: 'numeric' }))}</span><button data-a="week" data-n="1" aria-label="Settimana successiva">${ico('right')}</button></div><div class="days">${strip}</div>` + balanceCard() +
-    `<section class="card"><div class="m"><span class="pill">${esc(dfmt(m + '-01', { month: 'long' }))}</span><span>Totale di entrambi</span></div><div class="r"><span class="t">Spese</span><span class="t num">${fmt(t.spese)}</span></div><div class="r"><span class="s">Casa ${fmt(t.casa)} · Quotidiane ${fmt(t.giorno)}</span></div><div class="r" style="margin-top:8px"><span class="s">Ricavi</span><span class="num pos">${fmt(t.ricavi, true)}</span></div><button class="bt" data-a="add">Aggiungi spesa</button></section>` +
-    `<div class="sec"><h2>${esc(dayName(S.day))}</h2>${spent ? `<span class="num mut">${fmt(spent)}</span>` : ''}</div>${of.length ? of.map(e => row(e)).join('') : '<p class="empty">Nessun movimento in questo giorno.</p>'}` +
-    (last.length ? `<div class="sec"><h2>Altri movimenti</h2><button data-a="nav" data-v="list">Vedi tutti</button></div>${last.map(e => row(e, true)).join('')}` : '');
+  return head() + search() + `<div class="wk"><button data-a="week" data-n="-1" aria-label="${T('Settimana precedente')}">${ico('left')}</button><span>${esc(dfmt(mon, { month: 'long', year: 'numeric' }))}</span><button data-a="week" data-n="1" aria-label="${T('Settimana successiva')}">${ico('right')}</button></div><div class="days">${strip}</div>` + balanceCard() +
+    `<section class="card"><div class="m"><span class="pill">${esc(dfmt(m + '-01', { month: 'long' }))}</span><span>${T('Totale di entrambi')}</span></div><div class="r"><span class="t">${T('Spese')}</span><span class="t num">${fmt(t.spese)}</span></div><div class="r"><span class="s">${T('Casa {0} · Quotidiane {1}', fmt(t.casa), fmt(t.giorno))}</span></div><div class="r" style="margin-top:8px"><span class="s">${T('Ricavi')}</span><span class="num pos">${fmt(t.ricavi, true)}</span></div><button class="bt" data-a="add">${T('Aggiungi spesa')}</button></section>` +
+    `<div class="sec"><h2>${esc(dayName(S.day))}</h2>${spent ? `<span class="num mut">${fmt(spent)}</span>` : ''}</div>${of.length ? of.map(e => row(e)).join('') : `<p class="empty">${T('Nessun movimento in questo giorno.')}</p>`}` +
+    (last.length ? `<div class="sec"><h2>${T('Altri movimenti')}</h2><button data-a="nav" data-v="list">${T('Vedi tutti')}</button></div>${last.map(e => row(e, true)).join('')}` : '');
 }
-const monthBar = () => `<div class="mon"><button data-a="month" data-n="-1" aria-label="Mese precedente">${ico('left')}</button><h1>${esc(dfmt(S.month + '-01', { month: 'long', year: 'numeric' }))}</h1><button data-a="month" data-n="1" aria-label="Mese successivo">${ico('right')}</button></div>`;
+const monthBar = () => `<div class="mon"><button data-a="month" data-n="-1" aria-label="${T('Mese precedente')}">${ico('left')}</button><h1>${esc(dfmt(S.month + '-01', { month: 'long', year: 'numeric' }))}</h1><button data-a="month" data-n="1" aria-label="${T('Mese successivo')}">${ico('right')}</button></div>`;
 const FILTERS = [['tutto', 'Tutto'], ['casa', 'Casa'], ['giorno', 'Quotidiane'], ['ricavo', 'Ricavi'], ['saldo', 'Saldi']];
 
 function results() {
   const q = S.q.trim().toLowerCase();
   const l = S.entries.filter(e => (q || e.date.startsWith(S.month)) &&
     (S.filter === 'tutto' || (S.filter === 'ricavo' || S.filter === 'saldo' ? e.type === S.filter : e.type === 'spesa' && catOf(e.category).area === S.filter)) &&
-    (!q || (title(e) + ' ' + (e.type === 'saldo' ? '' : catOf(e.category).name)).toLowerCase().includes(q))).sort(byRecent);
-  if (!l.length) return `<p class="empty">${q ? 'Nessun risultato.' : 'Nessun movimento in questo mese.'}</p>`;
+    (!q || (title(e) + ' ' + (e.type === 'saldo' ? '' : catOf(e.category).name + ' ' + T(catOf(e.category).name))).toLowerCase().includes(q))).sort(byRecent);
+  if (!l.length) return `<p class="empty">${q ? T('Nessun risultato.') : T('Nessun movimento in questo mese.')}</p>`;
   let out = '', d = '';
   for (const e of l) {
     if (e.date !== d) { d = e.date; const s = l.filter(x => x.date === d && x.type === 'spesa').reduce((a, x) => a + x.amount, 0); out += `<div class="dh"><span>${esc(dayName(d))}${q ? ' ' + d.slice(0, 4) : ''}</span>${s ? `<span class="num">${fmt(s)}</span>` : ''}</div>`; }
@@ -108,28 +110,28 @@ function results() {
   }
   return out;
 }
-const listView = () => search().replace(/<button class="ib"[\s\S]*?<\/button>/, '') + (S.q ? '' : monthBar()) + `<div class="chips">${FILTERS.map(([k, n]) => `<button class="chip" data-a="filter" data-f="${k}" aria-pressed="${S.filter === k}">${n}</button>`).join('')}</div><div id="res">${results()}</div>`;
+const listView = () => search().replace(/<button class="ib"[\s\S]*?<\/button>/, '') + (S.q ? '' : monthBar()) + `<div class="chips">${FILTERS.map(([k, n]) => `<button class="chip" data-a="filter" data-f="${k}" aria-pressed="${S.filter === k}">${T(n)}</button>`).join('')}</div><div id="res">${results()}</div>`;
 
 function stats() {
   const t = monthTotals(S.entries, S.month, S.who), months = Array.from({ length: 6 }, (_, i) => addMonths(S.month, i - 5));
   const all = months.map(m => monthTotals(S.entries, m, S.who)), max = Math.max(1, ...all.flatMap(x => [x.spese, x.ricavi]));
   const cats = Object.entries(t.cats).sort((a, b) => b[1] - a[1]), top = cats.length ? cats[0][1] : 1, net = t.ricavi - t.spese;
-  const seg = [[null, 'Insieme'], [me, 'Tu'], [1 - me, person(1 - me).name]];
+  const seg = [[null, T('Insieme')], [me, T('Tu')], [1 - me, person(1 - me).name]];
   return monthBar() + `<div class="seg">${seg.map(([v, n]) => `<button data-a="who" data-w="${v}" aria-pressed="${S.who === v}">${esc(n)}</button>`).join('')}</div>
-  <div class="tri"><div class="card"><span class="s">Spese</span><b class="num">${fmt(t.spese)}</b></div><div class="card"><span class="s">Ricavi</span><b class="num pos">${fmt(t.ricavi)}</b></div></div>
-  <section class="card ${net >= 0 ? 'hot' : ''}"><div class="r"><span class="t">${net >= 0 ? 'Rimane' : 'Oltre i ricavi'}</span><span class="t num">${fmt(Math.abs(net))}</span></div><div class="r"><span class="s">Ricavi meno ${S.who === null ? 'spese' : 'quota di spese'} del mese</span></div></section>
-  <section class="card"><h2>Ultimi sei mesi</h2><div class="cols">${months.map((m, i) => `<button data-a="setmonth" data-m="${m}" aria-pressed="${m === S.month}" aria-label="${esc(dfmt(m + '-01', { month: 'long' }))}: spese ${fmt(all[i].spese)}, ricavi ${fmt(all[i].ricavi)}"><span class="p"><i style="height:${all[i].spese / max * 100}%"></i><i class="in" style="height:${all[i].ricavi / max * 100}%"></i></span>${esc(dfmt(m + '-01', { month: 'short' }))}</button>`).join('')}</div><div class="lg"><span><i></i>Spese</span><span><i class="in"></i>Ricavi</span></div></section>
-  <div class="sec"><h2>Spese per categoria</h2></div>${cats.length ? cats.map(([c, v]) => `<div class="bar"><div class="r"><span>${esc(catOf(c).name)}</span><span class="num">${fmt(v)} · ${Math.round(v / t.spese * 100)}%</span></div><div class="trk"><i class="${catOf(c).area}" style="width:${v / top * 100}%"></i></div></div>`).join('') : '<p class="empty">Nessuna spesa in questo mese.</p>'}`;
+  <div class="tri"><div class="card"><span class="s">${T('Spese')}</span><b class="num">${fmt(t.spese)}</b></div><div class="card"><span class="s">${T('Ricavi')}</span><b class="num pos">${fmt(t.ricavi)}</b></div></div>
+  <section class="card ${net >= 0 ? 'hot' : ''}"><div class="r"><span class="t">${net >= 0 ? T('Rimane') : T('Oltre i ricavi')}</span><span class="t num">${fmt(Math.abs(net))}</span></div><div class="r"><span class="s">${T(S.who === null ? T('Ricavi meno spese del mese') : T('Ricavi meno quota di spese del mese'))}</span></div></section>
+  <section class="card"><h2>${T('Ultimi sei mesi')}</h2><div class="cols">${months.map((m, i) => `<button data-a="setmonth" data-m="${m}" aria-pressed="${m === S.month}" aria-label="${esc(dfmt(m + '-01', { month: 'long' }))}: ${T('spese {0}, ricavi {1}', fmt(all[i].spese), fmt(all[i].ricavi))}"><span class="p"><i style="height:${all[i].spese / max * 100}%"></i><i class="in" style="height:${all[i].ricavi / max * 100}%"></i></span>${esc(dfmt(m + '-01', { month: 'short' }))}</button>`).join('')}</div><div class="lg"><span><i></i>${T('Spese')}</span><span><i class="in"></i>${T('Ricavi')}</span></div></section>
+  <div class="sec"><h2>${T('Spese per categoria')}</h2></div>${cats.length ? cats.map(([c, v]) => `<div class="bar"><div class="r"><span>${esc(T(catOf(c).name))}</span><span class="num">${fmt(v)} · ${Math.round(v / t.spese * 100)}%</span></div><div class="trk"><i class="${catOf(c).area}" style="width:${v / top * 100}%"></i></div></div>`).join('') : `<p class="empty">${T('Nessuna spesa in questo mese.')}</p>`}`;
 }
 function balances() {
   const l = S.entries.filter(e => e.type === 'saldo').sort(byRecent);
   const paid = i => S.entries.filter(e => e.type === 'spesa' && e.paidBy === i).reduce((a, e) => a + e.amount, 0);
   const due = i => S.entries.filter(e => e.type === 'spesa').reduce((a, e) => a + e.shares[i], 0);
-  const box = i => `<div class="card"><span class="s">${esc(nm(i))}</span><b class="num">${fmt(paid(i))}</b><span class="s">pagati, quota ${fmt(due(i))}</span></div>`;
-  return `<div class="mon"><h1>Saldi</h1></div>` + balanceCard() + `<div class="tri">${box(me)}${box(1 - me)}</div><div class="sec"><h2>Rimborsi registrati</h2></div>${l.length ? l.map(e => row(e, true)).join('') : '<p class="empty">Nessun rimborso registrato.</p>'}`;
+  const box = i => `<div class="card"><span class="s">${esc(nm(i))}</span><b class="num">${fmt(paid(i))}</b><span class="s">${T('pagati, quota {0}', fmt(due(i)))}</span></div>`;
+  return `<div class="mon"><h1>${T('Saldi')}</h1></div>` + balanceCard() + `<div class="tri">${box(me)}${box(1 - me)}</div><div class="sec"><h2>${T('Rimborsi registrati')}</h2></div>${l.length ? l.map(e => row(e, true)).join('') : `<p class="empty">${T('Nessun rimborso registrato.')}</p>`}`;
 }
 const NAV = [['home', 'home', 'Home'], ['list', 'list', 'Movimenti'], ['add', 'plus', 'Aggiungi'], ['stats', 'chart', 'Statistiche'], ['bal', 'swap', 'Saldi']];
-const nav = () => `<nav aria-label="Principale">${NAV.map(([v, i, n]) => `<button ${v === 'add' ? 'data-a="add"' : `data-a="nav" data-v="${v}"`} aria-label="${n}" ${S.view === v ? 'aria-current="page"' : ''}>${ico(i)}</button>`).join('')}</nav>`;
+const nav = () => `<nav aria-label="${T('Principale')}">${NAV.map(([v, i, n]) => `<button ${v === 'add' ? 'data-a="add"' : `data-a="nav" data-v="${v}"`} aria-label="${T(n)}" ${S.view === v ? 'aria-current="page"' : ''}>${ico(i)}</button>`).join('')}</nav>`;
 
 const NAME = 'ksspese_name';
 const saved = () => { try { return localStorage.getItem(NAME) || ''; } catch { return ''; } };
@@ -137,27 +139,28 @@ const remember = n => { try { n ? localStorage.setItem(NAME, n) : localStorage.r
 // Saluto a tutto schermo: copre il caricamento e resta visibile almeno 1,2 secondi.
 function hello(name) {
   if (!S.hello) { S.hello = true; setTimeout(() => { S.greeted = true; render(); }, 1200); }
-  if (!$('.hey h1') || $('#who') || $('.hey h1').textContent !== 'Ciao, ' + name) $('#app').innerHTML = `<div class="hey"><h1>Ciao, ${esc(name)}</h1></div>`;
+  if (!$('.hey h1') || $('#who') || $('.hey h1').textContent !== T('Ciao') + ', ' + name) $('#app').innerHTML = `<div class="hey"><h1>${T('Ciao')}, ${esc(name)}</h1></div>`;
 }
-const loading = () => { if (saved()) hello(saved()); else $('#app').innerHTML = '<p class="loading">Caricamento…</p>'; };
-const rename = name => store.updatePerson(me, { ...person(me), name, photo: person(me).photo || S.user.photo || '', named: true }, [...new Set([...(S.house.joined || []), S.user.email])]).catch(fail);
+const langSeg = () => `<div class="seg lang">${[['it', 'Italiano'], ['es', 'Español']].map(([l, n]) => `<button type="button" lang="${l}" data-a="lang" data-l="${l}" aria-pressed="${getLang() === l}">${n}</button>`).join('')}</div>`;
+const loading = () => { if (saved()) hello(saved()); else $('#app').innerHTML = `<p class="loading">${T('Caricamento…')}</p>`; };
+const rename = name => store.updatePerson(me, { ...person(me), name, photo: person(me).photo || S.user.photo || '', named: true, lang: getLang() }, [...new Set([...(S.house.joined || []), S.user.email])]).catch(fail);
 
 function render() {
   const app = $('#app');
-  if (!store) { app.innerHTML = `<div class="wel"><h1>Configurazione da completare</h1><p>Mancano i dati Firebase in config.js. Intanto puoi provare l'app con dati di esempio.</p><a class="bt" href="?demo" style="text-decoration:none">Apri la demo</a></div>`; return; }
+  if (!store) { app.innerHTML = `<div class="wel"><h1>${T('Configurazione da completare')}</h1><p>${T("Mancano i dati Firebase in config.js. Intanto puoi provare l'app con dati di esempio.")}</p><a class="bt" href="?demo" style="text-decoration:none">${T('Apri la demo')}</a></div>`; return; }
   if (S.user === undefined) return loading();
   if (!S.user) {
-    app.innerHTML = `<div class="wel"><h1>I vostri conti, in un posto solo.</h1><p>Spese di casa, spese di ogni giorno e stipendi. Condivisi tra due account Google.</p><p class="err" role="alert">${esc(S.error)}</p><button class="bt goo" data-a="login">${GOOGLE}Accedi con Google</button></div>`; return;
+    app.innerHTML = `<div class="wel"><h1>${T('I vostri conti, in un posto solo.')}</h1><p>${T('Spese di casa, spese di ogni giorno e stipendi. Condivisi tra due account Google.')}</p><p class="err" role="alert">${esc(S.error)}</p><button class="bt goo" data-a="login">${GOOGLE}${T('Accedi con Google')}</button>${langSeg()}</div>`; return;
   }
-  if (S.error) { app.innerHTML = `<div class="wel"><h1>Accesso non riuscito</h1><p>${esc(S.error)}</p><button class="bt" data-a="reload">Riprova</button><button class="bt no" data-a="logout">Usa un altro account</button></div>`; return; }
+  if (S.error) { app.innerHTML = `<div class="wel"><h1>${T('Accesso non riuscito')}</h1><p>${esc(S.error)}</p><button class="bt" data-a="reload">${T('Riprova')}</button><button class="bt no" data-a="logout">${T('Usa un altro account')}</button></div>`; return; }
   if (S.house === undefined) return loading();
   if (S.house === null) {
     if ($('#link')) return;
-    app.innerHTML = `<form class="wel" id="link"><h1>Collega l'altro account</h1><p>Hai effettuato l'accesso come ${esc(S.user.email)}. Inserisci l'indirizzo Gmail della persona con cui dividi le spese.</p><label class="f"><span>Gmail dell'altra persona</span><input name="email" type="email" inputmode="email" autocapitalize="none" autocomplete="off" placeholder="nome@gmail.com" required></label><p class="err" role="alert"></p><button class="bt">Collega gli account</button><button type="button" class="bt no" data-a="logout">Esci</button></form>`; return;
+    app.innerHTML = `<form class="wel" id="link"><h1>${T("Collega l'altro account")}</h1><p>${T("Hai effettuato l'accesso come {0}. Inserisci l'indirizzo Gmail della persona con cui dividi le spese.", esc(S.user.email))}</p><label class="f"><span>${T("Gmail dell'altra persona")}</span><input name="email" type="email" inputmode="email" autocapitalize="none" autocomplete="off" placeholder="${T('nome@gmail.com')}" required></label><p class="err" role="alert"></p><button class="bt">${T('Collega gli account')}</button><button type="button" class="bt no" data-a="logout">${T('Esci')}</button></form>`; return;
   }
   if (!person(me).named) {
     if ($('#who')) return;
-    app.innerHTML = `<form class="hey" id="who"><h1>Come ti chiami?</h1><p>È il nome che vedrà l'altra persona nei conti condivisi e nelle quote di spesa.</p><input name="nome" aria-label="Il tuo nome" maxlength="20" autocomplete="given-name" autocapitalize="words" enterkeyhint="done" value="${esc(S.user.name)}" required><button class="bt dk">Continua</button></form>`; return;
+    app.innerHTML = `<form class="hey" id="who"><h1>${T('Come ti chiami?')}</h1><p>${T("È il nome che vedrà l'altra persona nei conti condivisi e nelle quote di spesa.")}</p><input name="nome" aria-label="${T('Il tuo nome')}" maxlength="20" autocomplete="given-name" autocapitalize="words" enterkeyhint="done" value="${esc(S.user.name)}" required><button class="bt dk">${T('Continua')}</button>${langSeg()}</form>`; return;
   }
   remember(person(me).name);
   if (!S.entries || !S.greeted) return hello(person(me).name);
@@ -168,7 +171,7 @@ function render() {
 
 /* ---------- finestre ---------- */
 const sheet = $('#sheet');
-function openSheet(name, html) { sheet.innerHTML = `<div class="sh"><h2>${esc(name)}</h2><button data-a="close" aria-label="Chiudi">${ico('x')}</button></div><div class="bd">${html}</div>`; if (!sheet.open) sheet.showModal(); }
+function openSheet(name, html) { sheet.innerHTML = `<div class="sh"><h2>${esc(name)}</h2><button data-a="close" aria-label="${T('Chiudi')}">${ico('x')}</button></div><div class="bd">${html}</div>`; if (!sheet.open) sheet.showModal(); }
 const closeSheet = () => sheet.close();
 sheet.addEventListener('close', () => { form = null; sheet.innerHTML = ''; });
 sheet.addEventListener('click', e => { if (e.target === sheet && !form) closeSheet(); });
@@ -184,22 +187,22 @@ const ROW = 36; // altezza di una riga della rotella, come in style.css
 function drawForm() {
   const f = form, edit = !!f.id, cats = f.type === 'ricavo' ? CATEGORIES.ricavo : CATEGORIES[f.area];
   const seg = (a, items, cur) => `<div class="seg">${items.map(([v, n]) => `<button type="button" data-a="${a}" data-v="${v}" aria-pressed="${String(v) === String(cur)}">${esc(n)}</button>`).join('')}</div>`;
-  const people = [[me, 'Tu'], [1 - me, person(1 - me).name]];
-  const label = { spesa: 'Chi ha pagato', ricavo: 'Chi ha ricevuto', saldo: 'Chi restituisce i soldi' }[f.type];
+  const people = [[me, T('Tu')], [1 - me, person(1 - me).name]];
+  const label = { spesa: T('Chi ha pagato'), ricavo: T('Chi ha ricevuto'), saldo: T('Chi restituisce i soldi') }[f.type];
   const old = $('.bd', sheet), top = old ? old.scrollTop : 0;
-  openSheet((edit ? 'Modifica ' : f.type === 'ricavo' ? 'Nuovo ' : f.type === 'saldo' ? 'Nuovo ' : 'Nuova ') + (f.type === 'saldo' ? 'rimborso' : f.type), `<form id="entry" novalidate>
-  ${edit || f.type === 'saldo' ? '' : seg('ftype', [['spesa', 'Spesa'], ['ricavo', 'Ricavo']], f.type)}
-  <div class="amt"><label for="amt">€</label><input id="amt" name="amount" inputmode="decimal" autocomplete="off" placeholder="0,00" aria-label="Importo in euro" value="${esc(f.amountText)}"></div>
-  <label class="f"><span>Descrizione</span><input name="description" maxlength="200" autocomplete="off" placeholder="${f.type === 'ricavo' ? 'Es. stipendio di dicembre' : f.type === 'saldo' ? 'Facoltativa' : 'Es. spesa al mercato'}" value="${esc(f.description)}"></label>
-  ${f.type === 'spesa' ? seg('farea', [['giorno', 'Quotidiana'], ['casa', 'Casa']], f.area) : ''}
-  ${f.type === 'saldo' ? '' : `<div class="cats">${cats.map(([id, n, i]) => `<button type="button" data-a="fcat" data-v="${id}" aria-pressed="${f.category === id}">${ico(i)}${esc(n)}</button>`).join('')}</div>`}
-  <label class="f"><span>Data</span><input type="date" name="date" value="${esc(f.date)}" required></label>
+  openSheet(T((edit ? 'Modifica ' : f.type === 'spesa' ? 'Nuova ' : 'Nuovo ') + (f.type === 'saldo' ? 'rimborso' : f.type)), `<form id="entry" novalidate>
+  ${edit || f.type === 'saldo' ? '' : seg('ftype', [['spesa', T('Spesa')], ['ricavo', T('Ricavo')]], f.type)}
+  <div class="amt"><label for="amt">€</label><input id="amt" name="amount" inputmode="decimal" autocomplete="off" placeholder="0,00" aria-label="${T('Importo in euro')}" value="${esc(f.amountText)}"></div>
+  <label class="f"><span>${T('Descrizione')}</span><input name="description" maxlength="200" autocomplete="off" placeholder="${f.type === 'ricavo' ? T('Es. stipendio di dicembre') : f.type === 'saldo' ? T('Facoltativa') : T('Es. spesa al mercato')}" value="${esc(f.description)}"></label>
+  ${f.type === 'spesa' ? seg('farea', [['giorno', T('Quotidiana')], ['casa', T('Casa')]], f.area) : ''}
+  ${f.type === 'saldo' ? '' : `<div class="cats">${cats.map(([id, n, i]) => `<button type="button" data-a="fcat" data-v="${id}" aria-pressed="${f.category === id}">${ico(i)}${esc(T(n))}</button>`).join('')}</div>`}
+  <label class="f"><span>${T('Data')}</span><input type="date" name="date" value="${esc(f.date)}" required></label>
   <span class="lb">${label}</span>${seg('fpaid', people, f.paidBy)}
-  ${f.type === 'spesa' ? `<span class="lb">Come si divide</span>${seg('fsplit', [['equal', 'Metà'], ['only' + me, 'Solo tu'], ['only' + (1 - me), 'Solo ' + person(1 - me).name], ['custom', 'Quote']], f.split)}${f.split === 'custom' ? `<label class="f"><span>La tua quota in euro (il resto è di ${esc(person(1 - me).name)})</span><input name="custom" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${esc(f.custom)}"></label>` : ''}
-  <button type="button" class="sw" role="switch" aria-checked="${f.repeats}" data-a="frepeat"><span>Si ripete</span><i></i></button>
-  ${f.repeats ? `<div class="wheel"><div id="every" role="listbox" tabindex="0" aria-label="Ogni quanti mesi si ripete">${Array.from({ length: 12 }, (_, i) => `<div role="option" aria-selected="${f.every === i + 1}" data-a="fevery" data-v="${i + 1}">${everyText(i + 1)}</div>`).join('')}</div></div>` : ''}
-  <div class="up">${f.photo ? `<img src="${f.photo}" alt="Scontrino">` : ''}<label>${ico('camera')}${f.photo || (f.receiptOld && f.photo !== null) ? 'Sostituisci foto scontrino' : 'Aggiungi foto scontrino'}<input type="file" accept="image/*" id="photo"></label>${f.photo || (f.receiptOld && f.photo !== null) ? `<button type="button" class="ib" data-a="nophoto" aria-label="Rimuovi foto">${ico('x')}</button>` : ''}</div>` : ''}
-  <p class="err" role="alert"></p><button class="bt">${edit ? 'Salva modifiche' : 'Salva'}</button></form>`);
+  ${f.type === 'spesa' ? `<span class="lb">${T('Come si divide')}</span>${seg('fsplit', [['equal', T('Metà')], ['only' + me, T('Solo tu')], ['only' + (1 - me), T('Solo ') + person(1 - me).name], ['custom', T('Quote')]], f.split)}${f.split === 'custom' ? `<label class="f"><span>${T('La tua quota in euro (il resto è di {0})', esc(person(1 - me).name))}</span><input name="custom" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${esc(f.custom)}"></label>` : ''}
+  <button type="button" class="sw" role="switch" aria-checked="${f.repeats}" data-a="frepeat"><span>${T('Si ripete')}</span><i></i></button>
+  ${f.repeats ? `<div class="wheel"><div id="every" role="listbox" tabindex="0" aria-label="${T('Ogni quanti mesi si ripete')}">${Array.from({ length: 12 }, (_, i) => `<div role="option" aria-selected="${f.every === i + 1}" data-a="fevery" data-v="${i + 1}">${everyText(i + 1)}</div>`).join('')}</div></div>` : ''}
+  <div class="up">${f.photo ? `<img src="${f.photo}" alt="${T('Scontrino')}">` : ''}<label>${ico('camera')}${f.photo || (f.receiptOld && f.photo !== null) ? T('Sostituisci foto scontrino') : T('Aggiungi foto scontrino')}<input type="file" accept="image/*" id="photo"></label>${f.photo || (f.receiptOld && f.photo !== null) ? `<button type="button" class="ib" data-a="nophoto" aria-label="${T('Rimuovi foto')}">${ico('x')}</button>` : ''}</div>` : ''}
+  <p class="err" role="alert"></p><button class="bt">${edit ? T('Salva modifiche') : T('Salva')}</button></form>`);
   $('.bd', sheet).scrollTop = top;
   const w = $('#every');
   if (w) {
@@ -218,16 +221,16 @@ async function submitEntry() {
   readForm();
   const f = form, err = m => { const p = $('#entry .err'); p.textContent = m; p.scrollIntoView({ block: 'center' }); };
   const amount = parseAmount(f.amountText);
-  if (!amount) return err('Inserisci un importo valido, ad esempio 12,50.');
-  if (f.type !== 'saldo' && !f.category) return err('Scegli una categoria.');
-  if (!/^\d{4}-\d\d-\d\d$/.test(f.date)) return err('Inserisci la data.');
-  if (f.busy) return err('Attendi: la foto è ancora in elaborazione.');
+  if (!amount) return err(T('Inserisci un importo valido, ad esempio 12,50.'));
+  if (f.type !== 'saldo' && !f.category) return err(T('Scegli una categoria.'));
+  if (!/^\d{4}-\d\d-\d\d$/.test(f.date)) return err(T('Inserisci la data.'));
+  if (f.busy) return err(T('Attendi: la foto è ancora in elaborazione.'));
   let shares = [0, 0];
   if (f.type === 'saldo') shares = f.paidBy === 0 ? [0, amount] : [amount, 0];
   if (f.type === 'spesa') {
     let v; if (f.split === 'custom') { v = parseAmount(f.custom); if (v !== null && me === 1) v = amount - v; }
     shares = splitShares(amount, f.split, f.paidBy, v);
-    if (!shares) return err('La tua quota deve essere compresa tra 0 e l\'importo totale.');
+    if (!shares) return err(T("La tua quota deve essere compresa tra 0 e l'importo totale."));
   }
   const now = Date.now(), photo = f.type === 'spesa' ? f.photo : undefined;
   const e = { type: f.type, description: f.description.trim(), category: f.type === 'saldo' ? 'saldo' : f.category, amount, date: f.date, paidBy: f.paidBy, split: f.type === 'spesa' ? f.split : 'equal', shares, by: me, createdAt: f.createdAt || now, updatedAt: now, receipt: photo === undefined ? !!f.receiptOld : !!photo };
@@ -237,7 +240,7 @@ async function submitEntry() {
   if (f.type === 'spesa' && f.repeats && !(old && cur && !cur.repeat)) e.repeat = { every: f.every, day: old && cur.date === f.date ? old.day : +f.date.slice(8), id: old ? old.id : crypto.randomUUID().replace(/-/g, '') };
   store.save(e, photo).catch(fail); // senza rete resta in coda e parte alla riconnessione
   closeSheet();
-  toast(navigator.onLine ? 'Salvato' : 'Salvato sul telefono, si sincronizza appena torna la rete');
+  toast(navigator.onLine ? T('Salvato') : T('Salvato sul telefono, si sincronizza appena torna la rete'));
 }
 
 async function shrink(file) {
@@ -258,25 +261,25 @@ function detail(id) {
   const e = S.entries.find(x => x.id === id); if (!e) return;
   const c = catOf(e.category), kv = (k, v) => `<div class="kv"><span>${k}</span><b>${v}</b></div>`;
   openSheet(title(e), `<p class="big num ${e.type === 'ricavo' ? 'pos' : ''}">${fmt(e.amount, e.type === 'ricavo')}</p>` +
-    (e.description && e.type === 'saldo' ? kv('Descrizione', esc(e.description)) : '') +
-    (e.type === 'saldo' ? '' : kv('Categoria', esc(c.name) + (e.type === 'spesa' ? (c.area === 'casa' ? ' · Casa' : ' · Quotidiana') : ''))) +
-    kv('Data', esc(dfmt(e.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))) +
-    kv({ spesa: 'Pagato da', ricavo: 'Ricevuto da', saldo: 'Restituito da' }[e.type], esc(nm(e.paidBy))) +
-    (e.type === 'spesa' ? kv('Tua quota', fmt(e.shares[me])) + kv('Quota di ' + esc(person(1 - me).name), fmt(e.shares[1 - me])) : '') +
-    (e.repeat ? kv('Si ripete', everyText(e.repeat.every) + '<br><small class="mut">prossima: ' + esc(dfmt(nextDate(e.date, e.repeat.every, e.repeat.day), { day: 'numeric', month: 'long', year: 'numeric' })) + '</small>') : '') +
-    kv('Inserito da', esc(nm(e.by))) + (e.receipt ? '<div id="rec"><p class="empty">Carico lo scontrino…</p></div>' : '') +
-    `<div class="two"><button class="bt gh" data-a="del" data-id="${esc(id)}">Elimina</button><button class="bt" data-a="edit" data-id="${esc(id)}">Modifica</button></div>`);
-  if (e.receipt) store.receipt(id).then(d => { const r = $('#rec'); if (r) r.innerHTML = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(d || '') ? `<img class="rec" alt="Foto dello scontrino" src="${d}">` : '<p class="empty">Foto non disponibile.</p>'; }).catch(() => { const r = $('#rec'); if (r) r.innerHTML = '<p class="empty">Foto non disponibile senza rete.</p>'; });
+    (e.description && e.type === 'saldo' ? kv(T('Descrizione'), esc(e.description)) : '') +
+    (e.type === 'saldo' ? '' : kv(T('Categoria'), esc(T(c.name)) + (e.type === 'spesa' ? ' · ' + (c.area === 'casa' ? T('Casa') : T('Quotidiana')) : ''))) +
+    kv(T('Data'), esc(dfmt(e.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))) +
+    kv({ spesa: T('Pagato da'), ricavo: T('Ricevuto da'), saldo: T('Restituito da') }[e.type], esc(nm(e.paidBy))) +
+    (e.type === 'spesa' ? kv(T('Tua quota'), fmt(e.shares[me])) + kv(T('Quota di ') + esc(person(1 - me).name), fmt(e.shares[1 - me])) : '') +
+    (e.repeat ? kv(T('Si ripete'), everyText(e.repeat.every) + '<br><small class="mut">' + T('prossima: ') + esc(dfmt(nextDate(e.date, e.repeat.every, e.repeat.day), { day: 'numeric', month: 'long', year: 'numeric' })) + '</small>') : '') +
+    kv(T('Inserito da'), esc(nm(e.by))) + (e.receipt ? `<div id="rec"><p class="empty">${T('Carico lo scontrino…')}</p></div>` : '') +
+    `<div class="two"><button class="bt gh" data-a="del" data-id="${esc(id)}">${T('Elimina')}</button><button class="bt" data-a="edit" data-id="${esc(id)}">${T('Modifica')}</button></div>`);
+  if (e.receipt) store.receipt(id).then(d => { const r = $('#rec'); if (r) r.innerHTML = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(d || '') ? `<img class="rec" alt="${T('Foto dello scontrino')}" src="${d}">` : `<p class="empty">${T('Foto non disponibile.')}</p>`; }).catch(() => { const r = $('#rec'); if (r) r.innerHTML = `<p class="empty">${T('Foto non disponibile senza rete.')}</p>`; });
 }
 function showNews() {
   const l = news().slice(0, 20), s = seen();
-  openSheet('Novità', l.length ? `<p class="mut">Inserimenti e modifiche di ${esc(person(1 - me).name)}. I nuovi hanno il segno •</p>` + l.map(e => row({ ...e, ...((e.updatedAt || e.createdAt) > s ? { description: '• ' + title(e) } : {}) }, true)).join('') : `<p class="empty">Ancora nessun movimento inserito da ${esc(person(1 - me).name)}.</p>`);
+  openSheet(T('Novità'), l.length ? `<p class="mut">${T('Inserimenti e modifiche di {0}. I nuovi hanno il segno •', esc(person(1 - me).name))}</p>` + l.map(e => row({ ...e, ...((e.updatedAt || e.createdAt) > s ? { description: '• ' + title(e) } : {}) }, true)).join('') : `<p class="empty">${T('Ancora nessun movimento inserito da {0}.', esc(person(1 - me).name))}</p>`);
   try { localStorage.setItem(seenKey(), Date.now()); } catch { /* memoria non disponibile */ }
   render();
 }
 function settings() {
   const o = 1 - me, joined = (S.house.joined || []).includes(S.house.emails[o]);
-  openSheet('Impostazioni', `<form id="name"><label class="f"><span>Il tuo nome</span><input name="name" maxlength="20" value="${esc(person(me).name)}" required></label><button class="bt">Salva nome</button></form><div style="margin-top:16px"><div class="kv"><span>Il tuo account</span><b>${esc(S.user.email)}</b></div><div class="kv"><span>Account collegato</span><b>${esc(S.house.emails[o])}<br><small class="mut">${joined ? 'Attivo' : 'Non ha ancora effettuato l\'accesso'}</small></b></div></div><button class="bt no" data-a="logout" style="margin-top:10px">Esci da questo dispositivo</button>`);
+  openSheet(T('Impostazioni'), `<form id="name"><label class="f"><span>${T('Il tuo nome')}</span><input name="name" maxlength="20" value="${esc(person(me).name)}" required></label><button class="bt">${T('Salva nome')}</button></form><span class="lb" style="margin-top:18px">${T('Lingua')}</span>${langSeg()}<div style="margin-top:16px"><div class="kv"><span>${T('Il tuo account')}</span><b>${esc(S.user.email)}</b></div><div class="kv"><span>${T('Account collegato')}</span><b>${esc(S.house.emails[o])}<br><small class="mut">${joined ? T('Attivo') : T("Non ha ancora effettuato l'accesso")}</small></b></div></div><button class="bt no" data-a="logout" style="margin-top:10px">${T('Esci da questo dispositivo')}</button>`);
 }
 
 /* ---------- eventi ---------- */
@@ -288,12 +291,18 @@ const actions = {
   day: d => { S.day = d.d; render(); }, week: d => { S.week += +d.n; const days = +d.n * 7; S.day = addDays(S.day, days); render(); },
   month: d => { S.month = addMonths(S.month, +d.n); render(); }, setmonth: d => { S.month = d.m; render(); },
   filter: d => { S.filter = d.f; render(); }, who: d => { S.who = d.w === 'null' ? null : +d.w; render(); },
+  lang: d => {
+    setLang(d.l, true);
+    if (S.house && person(me).named) store.updatePerson(me, { ...person(me), lang: d.l }, S.house.joined).catch(fail);
+    $('#app').innerHTML = ''; render();
+    if (sheet.open) settings();
+  },
   add: () => startForm(null), close: closeSheet, news: showNews, settings,
   settle: () => { const { b } = balanceText(); startForm(null, { type: 'saldo', paidBy: b > 0 ? 1 - me : me, amountText: toInput(Math.abs(b)), date: today() }); },
   open: d => detail(d.id), edit: d => startForm(S.entries.find(e => e.id === d.id)),
   del: (d, el) => {
-    if (!el.dataset.sure) { el.dataset.sure = 1; el.textContent = S.entries.find(x => x.id === d.id).repeat ? 'Elimina e ferma ripetizione' : 'Conferma eliminazione'; return; }
-    const e = S.entries.find(x => x.id === d.id); store.remove(e).catch(fail); closeSheet(); toast('Eliminato');
+    if (!el.dataset.sure) { el.dataset.sure = 1; el.textContent = S.entries.find(x => x.id === d.id).repeat ? T('Elimina e ferma ripetizione') : T('Conferma eliminazione'); return; }
+    const e = S.entries.find(x => x.id === d.id); store.remove(e).catch(fail); closeSheet(); toast(T('Eliminato'));
   },
   ftype: d => { readForm(); form.type = d.v; form.category = ''; drawForm(); }, farea: d => { readForm(); form.area = d.v; form.category = ''; drawForm(); },
   fcat: d => { readForm(); form.category = d.v; drawForm(); }, fpaid: d => { readForm(); form.paidBy = +d.v; drawForm(); },
@@ -310,7 +319,7 @@ document.addEventListener('input', ev => {
 document.addEventListener('change', async ev => {
   if (ev.target.id !== 'photo' || !ev.target.files[0]) return;
   readForm(); const f = form; f.busy = true;
-  try { const d = await shrink(ev.target.files[0]); if (form === f) { readForm(); f.photo = d; } } catch { toast('Foto non leggibile. Prova con un\'altra immagine.'); }
+  try { const d = await shrink(ev.target.files[0]); if (form === f) { readForm(); f.photo = d; } } catch { toast(T("Foto non leggibile. Prova con un'altra immagine.")); }
   f.busy = false; if (form === f) drawForm();
 });
 document.addEventListener('submit', async ev => {
@@ -320,10 +329,10 @@ document.addEventListener('submit', async ev => {
   if (ev.target.id === 'who') { const n = ev.target.nome.value.trim(); if (n) rename(n); return; }
   if (ev.target.id === 'link') {
     const other = ev.target.email.value.trim().toLowerCase(), err = $('.err', ev.target);
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(other)) { err.textContent = 'Inserisci un indirizzo valido.'; return; }
-    if (other === S.user.email) { err.textContent = 'È il tuo stesso account: serve quello dell\'altra persona.'; return; }
-    const go = $('.bt', ev.target); go.disabled = true; go.textContent = 'Collegamento in corso…';
-    try { await store.createHouse(S.user, other); } catch (e) { console.error(e); err.textContent = e.code === 'permission-denied' ? 'Uno dei due account non è tra quelli autorizzati.' : 'Collegamento non riuscito. Controlla la rete e riprova.'; go.disabled = false; go.textContent = 'Collega gli account'; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(other)) { err.textContent = T('Inserisci un indirizzo valido.'); return; }
+    if (other === S.user.email) { err.textContent = T("È il tuo stesso account: serve quello dell'altra persona."); return; }
+    const go = $('.bt', ev.target); go.disabled = true; go.textContent = T('Collegamento in corso…');
+    try { await store.createHouse(S.user, other); } catch (e) { console.error(e); err.textContent = e.code === 'permission-denied' ? T('Uno dei due account non è tra quelli autorizzati.') : T('Collegamento non riuscito. Controlla la rete e riprova.'); go.disabled = false; go.textContent = T('Collega gli account'); }
   }
 });
 
@@ -344,6 +353,7 @@ function onHouse(h) {
   S.house = h; if (first) S.error = '';
   if (h) {
     me = h.emails.indexOf(S.user.email);
+    if (!savedLang() && person(me).lang) setLang(person(me).lang, true);
     if (!(h.joined || []).includes(S.user.email)) store.updatePerson(me, { name: S.user.name, photo: S.user.photo || '' }, [...(h.joined || []), S.user.email]).catch(console.error);
     if (first) { stopEntries && stopEntries(); stopEntries = store.watchEntries((l, p) => { S.entries = l; S.pending = p; render(); if (!p) runRepeats(); }, onErr); }
   }
@@ -351,13 +361,13 @@ function onHouse(h) {
 }
 function onErr(e) {
   console.error(e);
-  S.error = e.code === 'permission-denied' ? `L'account ${S.user ? S.user.email : ''} non è tra i due autorizzati.` : 'Connessione assente. Controlla la rete e riprova.';
+  S.error = e.code === 'permission-denied' ? T("L'account {0} non è tra i due autorizzati.", S.user ? S.user.email : '') : T('Connessione assente. Controlla la rete e riprova.');
   render();
 }
 async function start() {
   render();
   if (!store) return;
-  try { await store.finishLogin(); } catch (e) { console.error(e); S.error = 'Accesso con Google non riuscito. Riprova.'; }
+  try { await store.finishLogin(); } catch (e) { console.error(e); S.error = T('Accesso con Google non riuscito. Riprova.'); }
   store.onUser(u => {
     stopHouse && stopHouse(); stopEntries && stopEntries(); stopHouse = stopEntries = null;
     S.user = u || null; S.house = undefined; S.entries = null;
