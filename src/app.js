@@ -1,0 +1,322 @@
+import { CATEGORIES, catOf, parseAmount, fmt, toInput, splitShares, balance, ymd, parseDay, addDays, addMonths, byRecent, monthTotals } from './logic.js';
+import { firebaseStore, demoStore } from './store.js';
+
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const PATHS = {
+  home: '<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>',
+  list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>', chart: '<path d="M5 20v-8M12 20V4M19 20v-5"/>',
+  swap: '<path d="M4 8h15l-4-4M20 16H5l4 4"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  gear: '<circle cx="12" cy="12" r="2.8"/><path d="M10.1 5.3L10.4 2.8L13.6 2.8L13.9 5.3L15.5 5.9L17.4 4.4L19.6 6.6L18.1 8.5L18.7 10.1L21.2 10.4L21.2 13.6L18.7 13.9L18.1 15.5L19.6 17.4L17.4 19.6L15.5 18.1L13.9 18.7L13.6 21.2L10.4 21.2L10.1 18.7L8.5 18.1L6.6 19.6L4.4 17.4L5.9 15.5L5.3 13.9L2.8 13.6L2.8 10.4L5.3 10.1L5.9 8.5L4.4 6.6L6.6 4.4L8.5 5.9z"/>',
+  bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
+  filter: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+  left: '<path d="M14 6l-6 6 6 6"/>', right: '<path d="M10 6l6 6-6 6"/>',
+  camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+  clip: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/>',
+  key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3"/>', bolt: '<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>',
+  building: '<path d="M6 21V4h12v17M3 21h18M10 8h1M14 8h1M10 12h1M14 12h1M11 21v-4h2v4"/>',
+  sofa: '<path d="M6 11V7a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v4M3 12a2 2 0 0 1 4 0v2h10v-2a2 2 0 0 1 4 0v6H3zM6 18v2M18 18v2"/>',
+  tool: '<path d="M14.5 6.5a4 4 0 0 1 5-1.5l-2.700 2.700 1.500 1.500L21 6.500a4 4 0 0 1-5.500 5L8 19a2 2 0 0 1-3-3l7.500-7.500a4 4 0 0 1 2-2z"/>',
+  cart: '<path d="M3 4h2l2.500 11h10L20 7H6"/><circle cx="9" cy="19" r="1.500"/><circle cx="16" cy="19" r="1.500"/>',
+  fork: '<path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21V3c-3 1-4 5-4 9h4"/>',
+  car: '<path d="M4 16v-4l2-6h12l2 6v4zM4 12h16M6 16v3M18 16v3"/>', heart: '<path d="M12 20S4 15 4 9a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 6-8 11-8 11z"/>',
+  ticket: '<path d="M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4zM14 7v10"/>', shirt: '<path d="M8 4L3 8l2 4 2-1v9h10v-9l2 1 2-4-5-4a4 4 0 0 1-8 0z"/>',
+  plane: '<path d="M3 13l18-9-7 17-3-7z"/>', gift: '<path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7S7 7 8 4s4 3 4 3 3-6 4-3-4 3-4 3z"/>',
+  dots: '<path stroke-width="3" d="M6 12h.01M12 12h.01M18 12h.01"/>', wallet: '<path d="M4 7h15v12H4zM4 7l11-3v3M15 13h4"/>',
+  star: '<path d="M12 4l2.500 5 5.500.800-4 4 1 5.700-5-2.700-5 2.700 1-5.700-4-4 5.500-.800z"/>', back: '<path d="M9 7l-5 5 5 5M4 12h11a5 5 0 0 1 5 5"/>'
+};
+const ico = (n, c = '') => `<svg viewBox="0 0 24 24" aria-hidden="true" class="${c}">${PATHS[n]}</svg>`;
+const GOOGLE = '<svg viewBox="0 0 24 24" aria-hidden="true" stroke="none"><path fill="#4285F4" d="M22 12.200c0-.700-.100-1.400-.200-2H12v3.900h5.600a4.800 4.800 0 0 1-2.100 3.100v2.600h3.400c2-1.800 3.100-4.500 3.100-7.600z"/><path fill="#34A853" d="M12 22.300c2.800 0 5.200-.900 6.900-2.500l-3.400-2.600c-.900.600-2.100 1-3.500 1-2.700 0-5-1.800-5.800-4.300H2.700v2.700A10.300 10.300 0 0 0 12 22.300z"/><path fill="#FBBC05" d="M6.200 13.900a6.200 6.200 0 0 1 0-3.900V7.300H2.700a10.300 10.300 0 0 0 0 9.300z"/><path fill="#EA4335" d="M12 5.700c1.500 0 2.900.500 4 1.600l3-3A10.300 10.300 0 0 0 2.700 7.300L6.200 10C7 7.500 9.300 5.700 12 5.700z"/></svg>';
+
+const cfg = window.KS_CONFIG || {}, demo = !!window.KS_DEMO || new URLSearchParams(location.search).has('demo');
+const ready = !!(cfg.firebase && cfg.firebase.apiKey && cfg.googleClientId);
+const store = demo ? demoStore() : ready ? firebaseStore(cfg) : null;
+
+const today = () => ymd(new Date());
+const S = { user: undefined, house: undefined, entries: null, pending: false, view: 'home', day: today(), week: 0, month: today().slice(0, 7), filter: 'tutto', q: '', who: null, error: '' };
+let me = 0, stopHouse, stopEntries, form = null;
+
+const person = i => S.house.people['p' + i] || { name: '?' };
+const nm = i => i === me ? 'Tu' : person(i).name;
+const initial = i => esc((person(i).name || '?')[0].toUpperCase());
+const avatar = i => { const p = person(i).photo; return `<span class="ava">${/^https:\/\//.test(p || '') ? `<img src="${esc(p)}" alt="" referrerpolicy="no-referrer">` : initial(i)}</span>`; };
+const dfmt = (s, o) => parseDay(s).toLocaleDateString('it-IT', o);
+const dayName = s => s === today() ? 'Oggi' : s === addDays(today(), -1) ? 'Ieri' : dfmt(s, { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, c => c.toUpperCase());
+const title = e => e.type === 'saldo' ? 'Saldo tra voi' : e.description || catOf(e.category).name;
+const seenKey = () => 'ksspese_seen_' + S.user.email;
+const seen = () => { try { return Number(localStorage.getItem(seenKey())) || 0; } catch { return 0; } };
+const news = () => (S.entries || []).filter(e => e.by !== me).sort((a, b) => (b.updatedAt || b.createdAt) - (a.updatedAt || a.createdAt));
+
+function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 3000); }
+function fail(e) {
+  console.error(e);
+  toast(e.code === 'permission-denied' ? 'Operazione non consentita per questo account.' : 'Salvataggio non riuscito. Riprova.');
+}
+
+/* ---------- viste ---------- */
+function row(e, withDate) {
+  const c = catOf(e.category), inc = e.type === 'ricavo', sal = e.type === 'saldo';
+  const cls = sal ? 'saldo' : c.area, icon = sal ? 'swap' : c.icon;
+  const when = withDate ? dfmt(e.date, { day: 'numeric', month: 'short' }) + ' · ' : '';
+  const verb = sal ? `${esc(nm(e.paidBy))} → ${esc(nm(1 - e.paidBy).replace('Tu', 'te'))}` : inc ? esc(e.paidBy === me ? 'Ricevuto da te' : 'Ricevuto da ' + nm(e.paidBy)) : esc(e.paidBy === me ? 'Hai pagato tu' : 'Ha pagato ' + nm(e.paidBy));
+  const share = e.type === 'spesa' ? `<span>${e.shares[me] ? 'tua quota ' + fmt(e.shares[me]) : 'non ti riguarda'}</span>` : '';
+  return `<button class="row" data-a="open" data-id="${esc(e.id)}"><span class="ic ${cls}">${ico(icon)}</span><span class="x"><b>${esc(title(e))}</b><span>${when}${verb}${e.receipt ? ico('clip', 'clip') : ''}</span></span><span class="a"><b class="num ${inc ? 'pos' : ''}">${inc ? fmt(e.amount, true) : fmt(e.amount)}</b>${share}</span></button>`;
+}
+function balanceText() {
+  const b = balance(S.entries) * (me === 0 ? 1 : -1), o = person(1 - me).name;
+  return { b, text: b === 0 ? 'Siete in pari' : b > 0 ? `${o} ti deve` : `Devi a ${o}` };
+}
+function balanceCard() {
+  const { b, text } = balanceText();
+  return `<section class="card hot"><div class="m"><span class="pill">Saldo</span><span>${S.pending ? 'In attesa di sincronizzazione' : 'Aggiornato'}</span></div><div class="r"><span class="t">${esc(text)}</span><span class="t num">${fmt(Math.abs(b))}</span></div><div class="r"><span class="s">Tu e ${esc(person(1 - me).name)}</span></div>${b ? `<button class="bt dk" data-a="settle">${b > 0 ? 'Registra rimborso ricevuto' : 'Salda il debito'}</button>` : ''}</section>`;
+}
+function head() {
+  const n = news()[0], dot = n && (n.updatedAt || n.createdAt) > seen();
+  return `<header class="top">${avatar(me)}<div class="hi"><b>Ciao ${esc(person(me).name)}</b><span>${demo ? 'Dati di esempio' : 'Conti condivisi con ' + esc(person(1 - me).name)}</span></div><button class="ib" data-a="settings" aria-label="Impostazioni">${ico('gear')}</button><button class="ib" data-a="news" aria-label="Novità${dot ? ', ci sono nuovi movimenti' : ''}">${ico('bell')}${dot ? '<i class="dot"></i>' : ''}</button></header>`;
+}
+const search = () => `<div class="search">${ico('search')}<input id="q" type="search" placeholder="Cerca un movimento" aria-label="Cerca un movimento" value="${esc(S.q)}" autocomplete="off"><button class="ib" data-a="nav" data-v="list" aria-label="Filtri">${ico('filter')}</button></div>`;
+
+function home() {
+  const base = addDays(today(), S.week * 7), mon = addDays(base, -((parseDay(base).getDay() + 6) % 7));
+  const has = new Set(S.entries.map(e => e.date));
+  const days = Array.from({ length: 7 }, (_, i) => addDays(mon, i));
+  const strip = days.map((d, i) => `<button data-a="day" data-d="${d}" aria-pressed="${d === S.day}" aria-label="${esc(dfmt(d, { weekday: 'long', day: 'numeric', month: 'long' }))}" class="${i === 6 ? 'sun' : ''} ${has.has(d) ? 'has' : ''}">${dfmt(d, { weekday: 'short' }).replace(/^./, c => c.toUpperCase())}<b>${parseDay(d).getDate()}</b></button>`).join('');
+  const m = S.day.slice(0, 7), t = monthTotals(S.entries, m), of = S.entries.filter(e => e.date === S.day).sort(byRecent);
+  const spent = of.filter(e => e.type === 'spesa').reduce((a, e) => a + e.amount, 0);
+  const last = S.entries.filter(e => e.date !== S.day).sort(byRecent).slice(0, 5);
+  return head() + search() + `<div class="wk"><button data-a="week" data-n="-1" aria-label="Settimana precedente">${ico('left')}</button><span>${esc(dfmt(mon, { month: 'long', year: 'numeric' }))}</span><button data-a="week" data-n="1" aria-label="Settimana successiva">${ico('right')}</button></div><div class="days">${strip}</div>` + balanceCard() +
+    `<section class="card"><div class="m"><span class="pill">${esc(dfmt(m + '-01', { month: 'long' }))}</span><span>Totale di entrambi</span></div><div class="r"><span class="t">Spese</span><span class="t num">${fmt(t.spese)}</span></div><div class="r"><span class="s">Casa ${fmt(t.casa)} · Quotidiane ${fmt(t.giorno)}</span></div><div class="r" style="margin-top:8px"><span class="s">Ricavi</span><span class="num pos">${fmt(t.ricavi, true)}</span></div><button class="bt" data-a="add">Aggiungi spesa</button></section>` +
+    `<div class="sec"><h2>${esc(dayName(S.day))}</h2>${spent ? `<span class="num mut">${fmt(spent)}</span>` : ''}</div>${of.length ? of.map(e => row(e)).join('') : '<p class="empty">Nessun movimento in questo giorno.</p>'}` +
+    (last.length ? `<div class="sec"><h2>Altri movimenti</h2><button data-a="nav" data-v="list">Vedi tutti</button></div>${last.map(e => row(e, true)).join('')}` : '');
+}
+const monthBar = () => `<div class="mon"><button data-a="month" data-n="-1" aria-label="Mese precedente">${ico('left')}</button><h1>${esc(dfmt(S.month + '-01', { month: 'long', year: 'numeric' }))}</h1><button data-a="month" data-n="1" aria-label="Mese successivo">${ico('right')}</button></div>`;
+const FILTERS = [['tutto', 'Tutto'], ['casa', 'Casa'], ['giorno', 'Quotidiane'], ['ricavo', 'Ricavi'], ['saldo', 'Saldi']];
+
+function results() {
+  const q = S.q.trim().toLowerCase();
+  const l = S.entries.filter(e => (q || e.date.startsWith(S.month)) &&
+    (S.filter === 'tutto' || (S.filter === 'ricavo' || S.filter === 'saldo' ? e.type === S.filter : e.type === 'spesa' && catOf(e.category).area === S.filter)) &&
+    (!q || (title(e) + ' ' + (e.type === 'saldo' ? '' : catOf(e.category).name)).toLowerCase().includes(q))).sort(byRecent);
+  if (!l.length) return `<p class="empty">${q ? 'Nessun risultato.' : 'Nessun movimento in questo mese.'}</p>`;
+  let out = '', d = '';
+  for (const e of l) {
+    if (e.date !== d) { d = e.date; const s = l.filter(x => x.date === d && x.type === 'spesa').reduce((a, x) => a + x.amount, 0); out += `<div class="dh"><span>${esc(dayName(d))}${q ? ' ' + d.slice(0, 4) : ''}</span>${s ? `<span class="num">${fmt(s)}</span>` : ''}</div>`; }
+    out += row(e);
+  }
+  return out;
+}
+const listView = () => search().replace(/<button class="ib"[\s\S]*?<\/button>/, '') + (S.q ? '' : monthBar()) + `<div class="chips">${FILTERS.map(([k, n]) => `<button class="chip" data-a="filter" data-f="${k}" aria-pressed="${S.filter === k}">${n}</button>`).join('')}</div><div id="res">${results()}</div>`;
+
+function stats() {
+  const t = monthTotals(S.entries, S.month, S.who), months = Array.from({ length: 6 }, (_, i) => addMonths(S.month, i - 5));
+  const all = months.map(m => monthTotals(S.entries, m, S.who)), max = Math.max(1, ...all.flatMap(x => [x.spese, x.ricavi]));
+  const cats = Object.entries(t.cats).sort((a, b) => b[1] - a[1]), top = cats.length ? cats[0][1] : 1, net = t.ricavi - t.spese;
+  const seg = [[null, 'Insieme'], [me, 'Tu'], [1 - me, person(1 - me).name]];
+  return monthBar() + `<div class="seg">${seg.map(([v, n]) => `<button data-a="who" data-w="${v}" aria-pressed="${S.who === v}">${esc(n)}</button>`).join('')}</div>
+  <div class="tri"><div class="card"><span class="s">Spese</span><b class="num">${fmt(t.spese)}</b></div><div class="card"><span class="s">Ricavi</span><b class="num pos">${fmt(t.ricavi)}</b></div></div>
+  <section class="card ${net >= 0 ? 'hot' : ''}"><div class="r"><span class="t">${net >= 0 ? 'Rimane' : 'Oltre i ricavi'}</span><span class="t num">${fmt(Math.abs(net))}</span></div><div class="r"><span class="s">Ricavi meno ${S.who === null ? 'spese' : 'quota di spese'} del mese</span></div></section>
+  <section class="card"><h2>Ultimi sei mesi</h2><div class="cols">${months.map((m, i) => `<button data-a="setmonth" data-m="${m}" aria-pressed="${m === S.month}" aria-label="${esc(dfmt(m + '-01', { month: 'long' }))}: spese ${fmt(all[i].spese)}, ricavi ${fmt(all[i].ricavi)}"><span class="p"><i style="height:${all[i].spese / max * 100}%"></i><i class="in" style="height:${all[i].ricavi / max * 100}%"></i></span>${esc(dfmt(m + '-01', { month: 'short' }))}</button>`).join('')}</div><div class="lg"><span><i></i>Spese</span><span><i class="in"></i>Ricavi</span></div></section>
+  <div class="sec"><h2>Spese per categoria</h2></div>${cats.length ? cats.map(([c, v]) => `<div class="bar"><div class="r"><span>${esc(catOf(c).name)}</span><span class="num">${fmt(v)} · ${Math.round(v / t.spese * 100)}%</span></div><div class="trk"><i class="${catOf(c).area}" style="width:${v / top * 100}%"></i></div></div>`).join('') : '<p class="empty">Nessuna spesa in questo mese.</p>'}`;
+}
+function balances() {
+  const l = S.entries.filter(e => e.type === 'saldo').sort(byRecent);
+  const paid = i => S.entries.filter(e => e.type === 'spesa' && e.paidBy === i).reduce((a, e) => a + e.amount, 0);
+  const due = i => S.entries.filter(e => e.type === 'spesa').reduce((a, e) => a + e.shares[i], 0);
+  const box = i => `<div class="card"><span class="s">${esc(nm(i))}</span><b class="num">${fmt(paid(i))}</b><span class="s">pagati, quota ${fmt(due(i))}</span></div>`;
+  return `<div class="mon"><h1>Saldi</h1></div>` + balanceCard() + `<div class="tri">${box(me)}${box(1 - me)}</div><div class="sec"><h2>Rimborsi registrati</h2></div>${l.length ? l.map(e => row(e, true)).join('') : '<p class="empty">Nessun rimborso registrato.</p>'}`;
+}
+const NAV = [['home', 'home', 'Home'], ['list', 'list', 'Movimenti'], ['add', 'plus', 'Aggiungi'], ['stats', 'chart', 'Statistiche'], ['bal', 'swap', 'Saldi']];
+const nav = () => `<nav aria-label="Principale">${NAV.map(([v, i, n]) => `<button ${v === 'add' ? 'data-a="add"' : `data-a="nav" data-v="${v}"`} aria-label="${n}" ${S.view === v ? 'aria-current="page"' : ''}>${ico(i)}</button>`).join('')}</nav>`;
+
+function render() {
+  const app = $('#app');
+  if (!store) { app.innerHTML = `<div class="wel"><h1>Configurazione da completare</h1><p>Mancano i dati Firebase in config.js. Intanto puoi provare l'app con dati di esempio.</p><a class="bt" href="?demo" style="text-decoration:none">Apri la demo</a></div>`; return; }
+  if (S.user === undefined) { app.innerHTML = '<p class="loading">Caricamento…</p>'; return; }
+  if (!S.user) {
+    app.innerHTML = `<div class="wel"><h1>I vostri conti, in un posto solo.</h1><p>Spese di casa, spese di ogni giorno e stipendi. Condivisi tra due account Google.</p><p class="err" role="alert">${esc(S.error)}</p><button class="bt goo" data-a="login">${GOOGLE}Accedi con Google</button></div>`; return;
+  }
+  if (S.error) { app.innerHTML = `<div class="wel"><h1>Accesso non riuscito</h1><p>${esc(S.error)}</p><button class="bt" data-a="reload">Riprova</button><button class="bt no" data-a="logout">Usa un altro account</button></div>`; return; }
+  if (S.house === undefined) { app.innerHTML = '<p class="loading">Caricamento…</p>'; return; }
+  if (S.house === null) {
+    if ($('#link')) return;
+    app.innerHTML = `<form class="wel" id="link"><h1>Collega l'altro account</h1><p>Hai effettuato l'accesso come ${esc(S.user.email)}. Inserisci l'indirizzo Gmail della persona con cui dividi le spese.</p><label class="f"><span>Gmail dell'altra persona</span><input name="email" type="email" inputmode="email" autocapitalize="none" autocomplete="off" placeholder="nome@gmail.com" required></label><p class="err" role="alert"></p><button class="bt">Collega gli account</button><button type="button" class="bt no" data-a="logout">Esci</button></form>`; return;
+  }
+  if (!S.entries) { app.innerHTML = '<p class="loading">Caricamento…</p>'; return; }
+  const foc = document.activeElement && document.activeElement.id === 'q', pos = foc && document.activeElement.selectionStart;
+  app.innerHTML = ({ home, list: listView, stats, bal: balances })[S.view]() + nav();
+  if (foc) { const q = $('#q'); if (q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch { /* tipo non supportato */ } } }
+}
+
+/* ---------- finestre ---------- */
+const sheet = $('#sheet');
+function openSheet(name, html) { sheet.innerHTML = `<div class="sh"><h2>${esc(name)}</h2><button data-a="close" aria-label="Chiudi">${ico('x')}</button></div>${html}`; if (!sheet.open) sheet.showModal(); sheet.scrollTop = 0; }
+const closeSheet = () => sheet.close();
+sheet.addEventListener('close', () => { form = null; sheet.innerHTML = ''; });
+sheet.addEventListener('click', e => { if (e.target === sheet && !form) closeSheet(); });
+
+function startForm(e, preset = {}) {
+  form = e ? { ...e, amountText: toInput(e.amount), receiptOld: e.receipt, custom: e.split === 'custom' ? toInput(e.shares[me]) : '' }
+    : { type: 'spesa', area: 'giorno', category: '', description: '', amountText: '', date: S.view === 'home' && S.day <= today() ? S.day : today(), paidBy: me, split: 'equal', custom: '', ...preset };
+  if (e && e.type === 'spesa') form.area = catOf(e.category).area;
+  drawForm();
+  if (!e && !preset.amountText) $('#amt').focus();
+}
+function drawForm() {
+  const f = form, edit = !!f.id, cats = f.type === 'ricavo' ? CATEGORIES.ricavo : CATEGORIES[f.area];
+  const seg = (a, items, cur) => `<div class="seg">${items.map(([v, n]) => `<button type="button" data-a="${a}" data-v="${v}" aria-pressed="${String(v) === String(cur)}">${esc(n)}</button>`).join('')}</div>`;
+  const people = [[me, 'Tu'], [1 - me, person(1 - me).name]];
+  const label = { spesa: 'Chi ha pagato', ricavo: 'Chi ha ricevuto', saldo: 'Chi restituisce i soldi' }[f.type];
+  const top = sheet.scrollTop;
+  openSheet((edit ? 'Modifica ' : f.type === 'ricavo' ? 'Nuovo ' : f.type === 'saldo' ? 'Nuovo ' : 'Nuova ') + (f.type === 'saldo' ? 'rimborso' : f.type), `<form id="entry" novalidate>
+  ${edit || f.type === 'saldo' ? '' : seg('ftype', [['spesa', 'Spesa'], ['ricavo', 'Ricavo']], f.type)}
+  <div class="amt"><label for="amt">€</label><input id="amt" name="amount" inputmode="decimal" autocomplete="off" placeholder="0,00" aria-label="Importo in euro" value="${esc(f.amountText)}"></div>
+  <label class="f"><span>Descrizione</span><input name="description" maxlength="200" autocomplete="off" placeholder="${f.type === 'ricavo' ? 'Es. stipendio di dicembre' : f.type === 'saldo' ? 'Facoltativa' : 'Es. spesa al mercato'}" value="${esc(f.description)}"></label>
+  ${f.type === 'spesa' ? seg('farea', [['giorno', 'Quotidiana'], ['casa', 'Casa']], f.area) : ''}
+  ${f.type === 'saldo' ? '' : `<div class="cats">${cats.map(([id, n, i]) => `<button type="button" data-a="fcat" data-v="${id}" aria-pressed="${f.category === id}">${ico(i)}${esc(n)}</button>`).join('')}</div>`}
+  <label class="f"><span>Data</span><input type="date" name="date" value="${esc(f.date)}" required></label>
+  <span class="lb">${label}</span>${seg('fpaid', people, f.paidBy)}
+  ${f.type === 'spesa' ? `<span class="lb">Come si divide</span>${seg('fsplit', [['equal', 'Metà'], ['only' + me, 'Solo tu'], ['only' + (1 - me), 'Solo ' + person(1 - me).name], ['custom', 'Quote']], f.split)}${f.split === 'custom' ? `<label class="f"><span>La tua quota in euro (il resto è di ${esc(person(1 - me).name)})</span><input name="custom" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${esc(f.custom)}"></label>` : ''}
+  <div class="up">${f.photo ? `<img src="${f.photo}" alt="Scontrino">` : ''}<label>${ico('camera')}${f.photo || (f.receiptOld && f.photo !== null) ? 'Sostituisci foto scontrino' : 'Aggiungi foto scontrino'}<input type="file" accept="image/*" id="photo"></label>${f.photo || (f.receiptOld && f.photo !== null) ? `<button type="button" class="ib" data-a="nophoto" aria-label="Rimuovi foto">${ico('x')}</button>` : ''}</div>` : ''}
+  <p class="err" role="alert"></p><button class="bt">${edit ? 'Salva modifiche' : 'Salva'}</button></form>`);
+  sheet.scrollTop = top;
+}
+function readForm() { const el = $('#entry'); if (!el || !form) return; form.amountText = el.amount.value; form.description = el.description.value; form.date = el.date.value; if (el.custom) form.custom = el.custom.value; }
+
+async function submitEntry() {
+  readForm();
+  const f = form, err = m => { const p = $('#entry .err'); p.textContent = m; p.scrollIntoView({ block: 'center' }); };
+  const amount = parseAmount(f.amountText);
+  if (!amount) return err('Inserisci un importo valido, ad esempio 12,50.');
+  if (f.type !== 'saldo' && !f.category) return err('Scegli una categoria.');
+  if (!/^\d{4}-\d\d-\d\d$/.test(f.date)) return err('Inserisci la data.');
+  if (f.busy) return err('Attendi: la foto è ancora in elaborazione.');
+  let shares = [0, 0];
+  if (f.type === 'saldo') shares = f.paidBy === 0 ? [0, amount] : [amount, 0];
+  if (f.type === 'spesa') {
+    let v; if (f.split === 'custom') { v = parseAmount(f.custom); if (v !== null && me === 1) v = amount - v; }
+    shares = splitShares(amount, f.split, f.paidBy, v);
+    if (!shares) return err('La tua quota deve essere compresa tra 0 e l\'importo totale.');
+  }
+  const now = Date.now(), photo = f.type === 'spesa' ? f.photo : undefined;
+  const e = { type: f.type, description: f.description.trim(), category: f.type === 'saldo' ? 'saldo' : f.category, amount, date: f.date, paidBy: f.paidBy, split: f.type === 'spesa' ? f.split : 'equal', shares, by: me, createdAt: f.createdAt || now, updatedAt: now, receipt: photo === undefined ? !!f.receiptOld : !!photo };
+  if (f.id) e.id = f.id;
+  store.save(e, photo).catch(fail); // senza rete resta in coda e parte alla riconnessione
+  closeSheet();
+  toast(navigator.onLine ? 'Salvato' : 'Salvato sul telefono, si sincronizza appena torna la rete');
+}
+
+async function shrink(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image(); img.src = url; await img.decode();
+    for (const [side, q] of [[1500, .72], [1300, .6], [1000, .55], [800, .45]]) {
+      const k = Math.min(1, side / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+      const d = c.toDataURL('image/jpeg', q); if (d.length < 700000) return d;
+    }
+    throw new Error('size');
+  } finally { URL.revokeObjectURL(url); }
+}
+
+function detail(id) {
+  const e = S.entries.find(x => x.id === id); if (!e) return;
+  const c = catOf(e.category), kv = (k, v) => `<div class="kv"><span>${k}</span><b>${v}</b></div>`;
+  openSheet(title(e), `<p class="big num ${e.type === 'ricavo' ? 'pos' : ''}">${fmt(e.amount, e.type === 'ricavo')}</p>` +
+    (e.description && e.type === 'saldo' ? kv('Descrizione', esc(e.description)) : '') +
+    (e.type === 'saldo' ? '' : kv('Categoria', esc(c.name) + (e.type === 'spesa' ? (c.area === 'casa' ? ' · Casa' : ' · Quotidiana') : ''))) +
+    kv('Data', esc(dfmt(e.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))) +
+    kv({ spesa: 'Pagato da', ricavo: 'Ricevuto da', saldo: 'Restituito da' }[e.type], esc(nm(e.paidBy))) +
+    (e.type === 'spesa' ? kv('Tua quota', fmt(e.shares[me])) + kv('Quota di ' + esc(person(1 - me).name), fmt(e.shares[1 - me])) : '') +
+    kv('Inserito da', esc(nm(e.by))) + (e.receipt ? '<div id="rec"><p class="empty">Carico lo scontrino…</p></div>' : '') +
+    `<div class="two"><button class="bt gh" data-a="del" data-id="${esc(id)}">Elimina</button><button class="bt" data-a="edit" data-id="${esc(id)}">Modifica</button></div>`);
+  if (e.receipt) store.receipt(id).then(d => { const r = $('#rec'); if (r) r.innerHTML = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(d || '') ? `<img class="rec" alt="Foto dello scontrino" src="${d}">` : '<p class="empty">Foto non disponibile.</p>'; }).catch(() => { const r = $('#rec'); if (r) r.innerHTML = '<p class="empty">Foto non disponibile senza rete.</p>'; });
+}
+function showNews() {
+  const l = news().slice(0, 20), s = seen();
+  openSheet('Novità', l.length ? `<p class="mut">Inserimenti e modifiche di ${esc(person(1 - me).name)}. I nuovi hanno il segno •</p>` + l.map(e => row({ ...e, ...((e.updatedAt || e.createdAt) > s ? { description: '• ' + title(e) } : {}) }, true)).join('') : `<p class="empty">Ancora nessun movimento inserito da ${esc(person(1 - me).name)}.</p>`);
+  try { localStorage.setItem(seenKey(), Date.now()); } catch { /* memoria non disponibile */ }
+  render();
+}
+function settings() {
+  const o = 1 - me, joined = (S.house.joined || []).includes(S.house.emails[o]);
+  openSheet('Impostazioni', `<form id="name"><label class="f"><span>Il tuo nome</span><input name="name" maxlength="30" value="${esc(person(me).name)}" required></label><button class="bt">Salva nome</button></form><div style="margin-top:16px"><div class="kv"><span>Il tuo account</span><b>${esc(S.user.email)}</b></div><div class="kv"><span>Account collegato</span><b>${esc(S.house.emails[o])}<br><small class="mut">${joined ? 'Attivo' : 'Non ha ancora effettuato l\'accesso'}</small></b></div></div><button class="bt no" data-a="logout" style="margin-top:10px">Esci da questo dispositivo</button>`);
+}
+
+/* ---------- eventi ---------- */
+const go = v => { S.view = v; render(); scrollTo(0, 0); };
+const actions = {
+  login: () => store.login(), reload: () => location.reload(),
+  logout: async () => { closeSheet(); await store.logout(); S.error = ''; },
+  nav: d => { if (d.v !== 'list') S.q = ''; go(d.v); },
+  day: d => { S.day = d.d; render(); }, week: d => { S.week += +d.n; const days = +d.n * 7; S.day = addDays(S.day, days); render(); },
+  month: d => { S.month = addMonths(S.month, +d.n); render(); }, setmonth: d => { S.month = d.m; render(); },
+  filter: d => { S.filter = d.f; render(); }, who: d => { S.who = d.w === 'null' ? null : +d.w; render(); },
+  add: () => startForm(null), close: closeSheet, news: showNews, settings,
+  settle: () => { const { b } = balanceText(); startForm(null, { type: 'saldo', paidBy: b > 0 ? 1 - me : me, amountText: toInput(Math.abs(b)), date: today() }); },
+  open: d => detail(d.id), edit: d => startForm(S.entries.find(e => e.id === d.id)),
+  del: (d, el) => {
+    if (!el.dataset.sure) { el.dataset.sure = 1; el.textContent = 'Conferma eliminazione'; return; }
+    const e = S.entries.find(x => x.id === d.id); store.remove(e).catch(fail); closeSheet(); toast('Eliminato');
+  },
+  ftype: d => { readForm(); form.type = d.v; form.category = ''; drawForm(); }, farea: d => { readForm(); form.area = d.v; form.category = ''; drawForm(); },
+  fcat: d => { readForm(); form.category = d.v; drawForm(); }, fpaid: d => { readForm(); form.paidBy = +d.v; drawForm(); },
+  fsplit: d => { readForm(); form.split = d.v; drawForm(); }, nophoto: () => { readForm(); form.photo = null; drawForm(); }
+};
+document.addEventListener('click', ev => { const el = ev.target.closest('[data-a]'); if (el) actions[el.dataset.a](el.dataset, el); });
+document.addEventListener('input', ev => {
+  if (ev.target.id !== 'q') return;
+  const had = !!S.q; S.q = ev.target.value;
+  if (S.view !== 'list') { S.view = 'list'; S.filter = 'tutto'; render(); } else if (had !== !!S.q) render(); else $('#res').innerHTML = results();
+});
+document.addEventListener('change', async ev => {
+  if (ev.target.id !== 'photo' || !ev.target.files[0]) return;
+  readForm(); const f = form; f.busy = true;
+  try { const d = await shrink(ev.target.files[0]); if (form === f) { readForm(); f.photo = d; } } catch { toast('Foto non leggibile. Prova con un\'altra immagine.'); }
+  f.busy = false; if (form === f) drawForm();
+});
+document.addEventListener('submit', async ev => {
+  ev.preventDefault();
+  if (ev.target.id === 'entry') return submitEntry();
+  if (ev.target.id === 'name') { const n = ev.target.name.value.trim(); if (!n) return; store.updatePerson(me, { ...person(me), name: n }, S.house.joined).catch(fail); closeSheet(); return; }
+  if (ev.target.id === 'link') {
+    const other = ev.target.email.value.trim().toLowerCase(), err = $('.err', ev.target);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(other)) { err.textContent = 'Inserisci un indirizzo valido.'; return; }
+    if (other === S.user.email) { err.textContent = 'È il tuo stesso account: serve quello dell\'altra persona.'; return; }
+    try { await store.createHouse(S.user, other); } catch (e) { console.error(e); err.textContent = e.code === 'permission-denied' ? 'Uno dei due account non è tra quelli autorizzati.' : 'Collegamento non riuscito. Controlla la rete e riprova.'; }
+  }
+});
+
+/* ---------- avvio ---------- */
+function onHouse(h) {
+  const first = !S.house || !h || S.house.id !== h.id;
+  S.house = h; S.error = '';
+  if (h) {
+    me = h.emails.indexOf(S.user.email);
+    if (!(h.joined || []).includes(S.user.email)) store.updatePerson(me, { name: S.user.name, photo: S.user.photo || '' }, [...(h.joined || []), S.user.email]).catch(console.error);
+    if (first) { stopEntries && stopEntries(); stopEntries = store.watchEntries((l, p) => { S.entries = l; S.pending = p; render(); }, onErr); }
+  }
+  render();
+}
+function onErr(e) {
+  console.error(e);
+  S.error = e.code === 'permission-denied' ? `L'account ${S.user ? S.user.email : ''} non è tra i due autorizzati.` : 'Connessione assente. Controlla la rete e riprova.';
+  render();
+}
+async function start() {
+  render();
+  if (!store) return;
+  try { await store.finishLogin(); } catch (e) { console.error(e); S.error = 'Accesso con Google non riuscito. Riprova.'; }
+  store.onUser(u => {
+    stopHouse && stopHouse(); stopEntries && stopEntries(); stopHouse = stopEntries = null;
+    S.user = u || null; S.house = undefined; S.entries = null;
+    if (u) { S.error = ''; stopHouse = store.watchHouse(u.email, onHouse, onErr); }
+    render();
+  });
+}
+start();
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.today !== today()) { if (S.today) { S.day = today(); S.week = 0; } S.today = today(); if (S.entries && !form) render(); } });
+S.today = today();
+if ('serviceWorker' in navigator && !demo) navigator.serviceWorker.register('sw.js').catch(() => {});

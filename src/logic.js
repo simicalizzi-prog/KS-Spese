@@ -1,0 +1,93 @@
+// Calcoli puri: nessun accesso a rete o DOM. Importi sempre in centesimi interi.
+
+export const CATEGORIES = {
+  casa: [
+    ['affitto', 'Affitto / Mutuo', 'key'],
+    ['bollette', 'Bollette', 'bolt'],
+    ['condominio', 'Condominio', 'building'],
+    ['arredo', 'Arredo', 'sofa'],
+    ['manutenzione', 'Manutenzione', 'tool'],
+    ['casa_altro', 'Altro casa', 'home']
+  ],
+  giorno: [
+    ['supermercato', 'Supermercato', 'cart'],
+    ['ristorante', 'Bar e ristoranti', 'fork'],
+    ['trasporti', 'Trasporti', 'car'],
+    ['salute', 'Salute', 'heart'],
+    ['svago', 'Svago', 'ticket'],
+    ['abbigliamento', 'Abbigliamento', 'shirt'],
+    ['viaggi', 'Viaggi', 'plane'],
+    ['regali', 'Regali', 'gift'],
+    ['altro', 'Altro', 'dots']
+  ],
+  ricavo: [
+    ['stipendio', 'Stipendio', 'wallet'],
+    ['bonus', 'Bonus / Extra', 'star'],
+    ['rimborso', 'Rimborso ricevuto', 'back'],
+    ['ricavo_altro', 'Altro ricavo', 'dots']
+  ]
+};
+const INDEX = {};
+for (const [area, list] of Object.entries(CATEGORIES)) for (const [id, name, icon] of list) INDEX[id] = { id, name, icon, area };
+export const catOf = id => INDEX[id] || { id: 'altro', name: 'Altro', icon: 'dots', area: 'giorno' };
+
+// "1.250,50" "1250.5" "12" -> centesimi; null se non valido
+export function parseAmount(text) {
+  let s = String(text ?? '').replace(/[€\s\u00a0]/g, '');
+  if (!s || !/^[\d.,]+$/.test(s)) return null;
+  const comma = s.lastIndexOf(','), dot = s.lastIndexOf('.');
+  if (comma >= 0 && dot >= 0) s = comma > dot ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
+  else if (comma >= 0) s = s.replace(',', '.');
+  else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+  if (!/^\d+(\.\d{0,2})?$/.test(s)) return null;
+  const cents = Math.round(Number(s) * 100);
+  return cents <= 100000000 ? cents : null;
+}
+export const fmt = (cents, sign) => {
+  const v = (Math.abs(cents) / 100).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' });
+  const s = sign ? (cents > 0 ? '+' : cents < 0 ? '−' : '') : cents < 0 ? '−' : '';
+  return s + '€\u00a0' + v;
+};
+export const toInput = cents => (cents / 100).toFixed(2).replace('.', ',');
+
+// Quote [persona0, persona1]. Il centesimo dispari resta a chi ha pagato.
+export function splitShares(amount, mode, paidBy, value) {
+  if (mode === 'equal') {
+    const half = Math.floor(amount / 2), out = [half, half];
+    out[paidBy] = amount - half;
+    return out;
+  }
+  if (mode === 'only0') return [amount, 0];
+  if (mode === 'only1') return [0, amount];
+  if (mode === 'custom') return value == null || value < 0 || value > amount ? null : [value, amount - value];
+  return null;
+}
+
+// Saldo della persona 0: positivo = deve ricevere dalla persona 1.
+export function balance(entries) {
+  let b = 0;
+  for (const e of entries) if (e.type !== 'ricavo') b += (e.paidBy === 0 ? e.amount : 0) - e.shares[0];
+  return b;
+}
+
+export const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+export const parseDay = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+export const addDays = (s, n) => { const d = parseDay(s); d.setDate(d.getDate() + n); return ymd(d); };
+export const addMonths = (m, n) => { const [y, mo] = m.split('-').map(Number); return ymd(new Date(y, mo - 1 + n, 1)).slice(0, 7); };
+
+export const byRecent = (a, b) => b.date.localeCompare(a.date) || (b.createdAt || 0) - (a.createdAt || 0);
+
+// who: null = entrambi, 0/1 = quota della singola persona
+export function monthTotals(entries, month, who = null) {
+  const r = { spese: 0, ricavi: 0, casa: 0, giorno: 0, cats: {} };
+  for (const e of entries) {
+    if (!e.date.startsWith(month)) continue;
+    if (e.type === 'ricavo') { if (who === null || e.paidBy === who) r.ricavi += e.amount; continue; }
+    if (e.type !== 'spesa') continue;
+    const v = who === null ? e.amount : e.shares[who];
+    if (!v) continue;
+    r.spese += v; r[catOf(e.category).area] += v;
+    r.cats[e.category] = (r.cats[e.category] || 0) + v;
+  }
+  return r;
+}

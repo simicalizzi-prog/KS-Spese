@@ -1,0 +1,11 @@
+import { build } from 'esbuild';
+import sharp from 'sharp';
+import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+mkdirSync('docs', { recursive: true });
+await build({ entryPoints: ['src/app.js'], bundle: true, minify: true, format: 'iife', target: ['safari16', 'chrome110'], outfile: 'docs/app.js', legalComments: 'none' });
+for (const f of ['index.html', 'style.css', 'config.js', 'manifest.webmanifest']) cpSync('src/' + f, 'docs/' + f);
+for (const [n, s] of [['icon-512', 512], ['icon-192', 192], ['apple-touch-icon', 180]]) await sharp('src/icon.svg', { density: 144 }).resize(s, s).png().toFile('docs/' + n + '.png');
+cpSync('node_modules/@fontsource-variable/roboto/files/roboto-latin-wght-normal.woff2', 'docs/roboto.woff2');
+const h = createHash('sha256'); for (const f of ['app.js', 'style.css', 'index.html', 'config.js']) h.update(readFileSync('docs/' + f));
+writeFileSync('docs/sw.js', readFileSync('src/sw.js', 'utf8').replace('__BUILD__', h.digest('hex').slice(0, 10)));
