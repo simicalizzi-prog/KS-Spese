@@ -1,4 +1,4 @@
-import { CATEGORIES, catOf, parseAmount, fmt, toInput, splitShares, balance, ymd, parseDay, addDays, addMonths, byRecent, monthTotals, nextDate } from './logic.js';
+import { CATEGORIES, catOf, parseAmount, fmt, toInput, splitShares, balance, ymd, parseDay, addDays, addMonths, byRecent, monthTotals, isPending, upcoming } from './logic.js';
 import { T, setLang, getLang, savedLang, locale } from './i18n.js';
 import { firebaseStore, demoStore } from './store.js';
 
@@ -64,8 +64,9 @@ function row(e, withDate) {
   const cls = sal ? 'saldo' : c.area, icon = sal ? 'swap' : c.icon;
   const when = withDate ? dfmt(e.date, { day: 'numeric', month: 'short' }) + ' · ' : '';
   const verb = sal ? `${esc(nm(e.paidBy))} → ${esc(e.paidBy === me ? nm(1 - me) : T('te'))}` : inc ? esc(e.paidBy === me ? T('Ricevuto da te') : T('Ricevuto da ') + nm(e.paidBy)) : esc(e.paidBy === me ? T('Hai pagato tu') : T('Ha pagato ') + nm(e.paidBy));
+  const info = e.ghost ? esc((e.date <= today() ? T('Da confermare') : T('Prevista')) + ' · ' + nm(e.paidBy)) : verb;
   const share = e.type === 'spesa' ? `<span>${e.shares[me] ? T('tua quota ') + fmt(e.shares[me]) : T('non ti riguarda')}</span>` : '';
-  return `<button class="row" data-a="open" data-id="${esc(e.id)}"><span class="ic ${cls}">${ico(icon)}</span><span class="x"><b>${esc(title(e))}</b><span>${when}${verb}${e.repeat ? ico('loop', 'clip') : ''}${e.receipt ? ico('clip', 'clip') : ''}</span></span><span class="a"><b class="num ${inc ? 'pos' : ''}">${inc ? fmt(e.amount, true) : fmt(e.amount)}</b>${share}</span></button>`;
+  return `<button class="row${e.ghost ? ' ghost' : ''}" data-a="open" data-id="${esc(e.id)}"><span class="ic ${cls}">${ico(icon)}</span><span class="x"><b>${esc(title(e))}</b><span>${when}${info}${e.repeat ? ico('loop', 'clip') : ''}${e.receipt ? ico('clip', 'clip') : ''}</span></span><span class="a"><b class="num ${inc ? 'pos' : sal ? '' : 'neg'}">${inc ? fmt(e.amount, true) : fmt(e.amount)}</b>${share}</span></button>`;
 }
 function balanceText() {
   const b = balance(S.entries) * (me === 0 ? 1 : -1), o = person(1 - me).name;
@@ -83,15 +84,15 @@ const search = () => `<div class="search">${ico('search')}<input id="q" type="se
 
 function home() {
   const base = addDays(today(), S.week * 7), mon = addDays(base, -((parseDay(base).getDay() + 6) % 7));
-  const has = new Set(S.entries.map(e => e.date));
+  const has = new Set([...S.entries, ...S.ghosts].map(e => e.date));
   const days = Array.from({ length: 7 }, (_, i) => addDays(mon, i));
   const strip = days.map((d, i) => `<button data-a="day" data-d="${d}" aria-pressed="${d === S.day}" aria-label="${esc(dfmt(d, { weekday: 'long', day: 'numeric', month: 'long' }))}" class="${i === 6 ? 'sun' : ''} ${has.has(d) ? 'has' : ''}">${dfmt(d, { weekday: 'short' }).replace(/^./, c => c.toUpperCase())}<b>${parseDay(d).getDate()}</b></button>`).join('');
-  const m = S.day.slice(0, 7), t = monthTotals(S.entries, m), of = S.entries.filter(e => e.date === S.day).sort(byRecent);
-  const spent = of.filter(e => e.type === 'spesa').reduce((a, e) => a + e.amount, 0);
-  const last = S.entries.filter(e => e.date !== S.day).sort(byRecent).slice(0, 5);
+  const m = S.day.slice(0, 7), t = monthTotals(S.entries, m), of = [...S.ghosts, ...S.entries].filter(e => e.date === S.day).sort(byRecent);
+  const spent = of.filter(e => e.type === 'spesa' && !e.ghost).reduce((a, e) => a + e.amount, 0);
+  const last = [...S.ghosts.filter(e => e.next && e.date !== S.day), ...S.entries.filter(e => e.date !== S.day).sort(byRecent).slice(0, 5)].sort(byRecent);
   return head() + search() + `<div class="wk"><button data-a="week" data-n="-1" aria-label="${T('Settimana precedente')}">${ico('left')}</button><span>${esc(dfmt(mon, { month: 'long', year: 'numeric' }))}</span><button data-a="week" data-n="1" aria-label="${T('Settimana successiva')}">${ico('right')}</button></div><div class="days">${strip}</div>` + balanceCard() +
-    `<section class="card"><div class="m"><span class="pill">${esc(dfmt(m + '-01', { month: 'long' }))}</span><span>${T('Totale di entrambi')}</span></div><div class="r"><span class="t">${T('Spese')}</span><span class="t num">${fmt(t.spese)}</span></div><div class="r"><span class="s">${T('Casa {0} · Quotidiane {1}', fmt(t.casa), fmt(t.giorno))}</span></div><div class="r" style="margin-top:8px"><span class="s">${T('Ricavi')}</span><span class="num pos">${fmt(t.ricavi, true)}</span></div><button class="bt" data-a="add">${T('Aggiungi spesa')}</button></section>` +
-    `<div class="sec"><h2>${esc(dayName(S.day))}</h2>${spent ? `<span class="num mut">${fmt(spent)}</span>` : ''}</div>${of.length ? of.map(e => row(e)).join('') : `<p class="empty">${T('Nessun movimento in questo giorno.')}</p>`}` +
+    `<section class="card"><div class="m"><span class="pill">${esc(dfmt(m + '-01', { month: 'long' }))}</span><span>${T('Totale di entrambi')}</span></div><div class="r"><span class="t">${T('Spese')}</span><span class="t num neg">${fmt(t.spese)}</span></div><div class="r"><span class="s">${T('Casa {0} · Quotidiane {1}', fmt(t.casa), fmt(t.giorno))}</span></div><div class="r" style="margin-top:8px"><span class="s">${T('Ricavi')}</span><span class="num pos">${fmt(t.ricavi, true)}</span></div><button class="bt" data-a="add">${T('Aggiungi spesa')}</button></section>` +
+    `<div class="sec"><h2>${esc(dayName(S.day))}</h2>${spent ? `<span class="num neg">${fmt(spent)}</span>` : ''}</div>${of.length ? of.map(e => row(e)).join('') : `<p class="empty">${T('Nessun movimento in questo giorno.')}</p>`}` +
     (last.length ? `<div class="sec"><h2>${T('Altri movimenti')}</h2><button data-a="nav" data-v="list">${T('Vedi tutti')}</button></div>${last.map(e => row(e, true)).join('')}` : '');
 }
 const monthBar = () => `<div class="mon"><button data-a="month" data-n="-1" aria-label="${T('Mese precedente')}">${ico('left')}</button><h1>${esc(dfmt(S.month + '-01', { month: 'long', year: 'numeric' }))}</h1><button data-a="month" data-n="1" aria-label="${T('Mese successivo')}">${ico('right')}</button></div>`;
@@ -99,13 +100,13 @@ const FILTERS = [['tutto', 'Tutto'], ['casa', 'Casa'], ['giorno', 'Quotidiane'],
 
 function results() {
   const q = S.q.trim().toLowerCase();
-  const l = S.entries.filter(e => (q || e.date.startsWith(S.month)) &&
+  const l = [...S.ghosts.filter(e => !q || e.next), ...S.entries].filter(e => (q || e.date.startsWith(S.month)) &&
     (S.filter === 'tutto' || (S.filter === 'ricavo' || S.filter === 'saldo' ? e.type === S.filter : e.type === 'spesa' && catOf(e.category).area === S.filter)) &&
     (!q || (title(e) + ' ' + (e.type === 'saldo' ? '' : catOf(e.category).name + ' ' + T(catOf(e.category).name))).toLowerCase().includes(q))).sort(byRecent);
   if (!l.length) return `<p class="empty">${q ? T('Nessun risultato.') : T('Nessun movimento in questo mese.')}</p>`;
   let out = '', d = '';
   for (const e of l) {
-    if (e.date !== d) { d = e.date; const s = l.filter(x => x.date === d && x.type === 'spesa').reduce((a, x) => a + x.amount, 0); out += `<div class="dh"><span>${esc(dayName(d))}${q ? ' ' + d.slice(0, 4) : ''}</span>${s ? `<span class="num">${fmt(s)}</span>` : ''}</div>`; }
+    if (e.date !== d) { d = e.date; const s = l.filter(x => x.date === d && x.type === 'spesa' && !x.ghost).reduce((a, x) => a + x.amount, 0); out += `<div class="dh"><span>${esc(dayName(d))}${q ? ' ' + d.slice(0, 4) : ''}</span>${s ? `<span class="num neg">${fmt(s)}</span>` : ''}</div>`; }
     out += row(e);
   }
   return out;
@@ -118,7 +119,7 @@ function stats() {
   const cats = Object.entries(t.cats).sort((a, b) => b[1] - a[1]), top = cats.length ? cats[0][1] : 1, net = t.ricavi - t.spese;
   const seg = [[null, T('Insieme')], [me, T('Tu')], [1 - me, person(1 - me).name]];
   return monthBar() + `<div class="seg">${seg.map(([v, n]) => `<button data-a="who" data-w="${v}" aria-pressed="${S.who === v}">${esc(n)}</button>`).join('')}</div>
-  <div class="tri"><div class="card"><span class="s">${T('Spese')}</span><b class="num">${fmt(t.spese)}</b></div><div class="card"><span class="s">${T('Ricavi')}</span><b class="num pos">${fmt(t.ricavi)}</b></div></div>
+  <div class="tri"><div class="card"><span class="s">${T('Spese')}</span><b class="num neg">${fmt(t.spese)}</b></div><div class="card"><span class="s">${T('Ricavi')}</span><b class="num pos">${fmt(t.ricavi)}</b></div></div>
   <section class="card ${net >= 0 ? 'hot' : ''}"><div class="r"><span class="t">${net >= 0 ? T('Rimane') : T('Oltre i ricavi')}</span><span class="t num">${fmt(Math.abs(net))}</span></div><div class="r"><span class="s">${T(S.who === null ? T('Ricavi meno spese del mese') : T('Ricavi meno quota di spese del mese'))}</span></div></section>
   <section class="card"><h2>${T('Ultimi sei mesi')}</h2><div class="cols">${months.map((m, i) => `<button data-a="setmonth" data-m="${m}" aria-pressed="${m === S.month}" aria-label="${esc(dfmt(m + '-01', { month: 'long' }))}: ${T('spese {0}, ricavi {1}', fmt(all[i].spese), fmt(all[i].ricavi))}"><span class="p"><i style="height:${all[i].spese / max * 100}%"></i><i class="in" style="height:${all[i].ricavi / max * 100}%"></i></span>${esc(dfmt(m + '-01', { month: 'short' }))}</button>`).join('')}</div><div class="lg"><span><i></i>${T('Spese')}</span><span><i class="in"></i>${T('Ricavi')}</span></div></section>
   <div class="sec"><h2>${T('Spese per categoria')}</h2></div>${cats.length ? cats.map(([c, v]) => `<div class="bar"><div class="r"><span>${esc(T(catOf(c).name))}</span><span class="num">${fmt(v)} · ${Math.round(v / t.spese * 100)}%</span></div><div class="trk"><i class="${catOf(c).area}" style="width:${v / top * 100}%"></i></div></div>`).join('') : `<p class="empty">${T('Nessuna spesa in questo mese.')}</p>`}`;
@@ -166,6 +167,7 @@ function render() {
   if (!S.entries || !S.greeted) return hello(person(me).name);
   const foc = document.activeElement && document.activeElement.id === 'q', pos = foc && document.activeElement.selectionStart;
   app.innerHTML = ({ home, list: listView, stats, bal: balances })[S.view]() + nav();
+  ask();
   if (foc) { const q = $('#q'); if (q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch { /* tipo non supportato */ } } }
 }
 
@@ -173,7 +175,7 @@ function render() {
 const sheet = $('#sheet');
 function openSheet(name, html) { sheet.innerHTML = `<div class="sh"><h2>${esc(name)}</h2><button data-a="close" aria-label="${T('Chiudi')}">${ico('x')}</button></div><div class="bd">${html}</div>`; if (!sheet.open) sheet.showModal(); }
 const closeSheet = () => sheet.close();
-sheet.addEventListener('close', () => { form = null; sheet.innerHTML = ''; });
+sheet.addEventListener('close', () => { form = null; S.asking = false; sheet.innerHTML = ''; if (S.entries) setTimeout(ask); });
 sheet.addEventListener('click', e => { if (e.target === sheet && !form) closeSheet(); });
 
 function startForm(e, preset = {}) {
@@ -235,9 +237,10 @@ async function submitEntry() {
   const now = Date.now(), photo = f.type === 'spesa' ? f.photo : undefined;
   const e = { type: f.type, description: f.description.trim(), category: f.type === 'saldo' ? 'saldo' : f.category, amount, date: f.date, paidBy: f.paidBy, split: f.type === 'spesa' ? f.split : 'equal', shares, by: me, createdAt: f.createdAt || now, updatedAt: now, receipt: photo === undefined ? !!f.receiptOld : !!photo };
   if (f.id) e.id = f.id;
-  const cur = f.id && S.entries.find(x => x.id === f.id), old = f.repeat;
+  const cur = f.id && S.all.find(x => x.id === f.id), old = f.repeat;
   // Se intanto la serie è passata alla spesa successiva, non va riattivata su questa.
-  if (f.type === 'spesa' && f.repeats && !(old && cur && !cur.repeat)) e.repeat = { every: f.every, day: old && cur.date === f.date ? old.day : +f.date.slice(8), id: old ? old.id : crypto.randomUUID().replace(/-/g, '') };
+  if (f.type === 'spesa' && f.repeats && !(old && cur && !cur.repeat)) e.repeat = { every: f.every, day: old && cur.date === f.date ? old.day : +f.date.slice(8), id: old ? old.id : crypto.randomUUID().replace(/-/g, ''), ...(old && old.skip && cur.date === f.date ? { skip: old.skip } : {}) };
+  if (f.confirmed) e.confirmed = true;
   store.save(e, photo).catch(fail); // senza rete resta in coda e parte alla riconnessione
   closeSheet();
   toast(navigator.onLine ? T('Salvato') : T('Salvato sul telefono, si sincronizza appena torna la rete'));
@@ -258,17 +261,20 @@ async function shrink(file) {
 }
 
 function detail(id) {
-  const e = S.entries.find(x => x.id === id); if (!e) return;
+  const e = S.ghosts.find(x => x.id === id) || S.entries.find(x => x.id === id); if (!e) return;
+  const first = e.ghost && upcoming(S.all.find(x => x.id === e.holder), today())[0];
   const c = catOf(e.category), kv = (k, v) => `<div class="kv"><span>${k}</span><b>${v}</b></div>`;
-  openSheet(title(e), `<p class="big num ${e.type === 'ricavo' ? 'pos' : ''}">${fmt(e.amount, e.type === 'ricavo')}</p>` +
+  openSheet(title(e), `<p class="big num ${{ ricavo: 'pos', spesa: 'neg' }[e.type] || ''}">${fmt(e.amount, e.type === 'ricavo')}</p>` +
     (e.description && e.type === 'saldo' ? kv(T('Descrizione'), esc(e.description)) : '') +
     (e.type === 'saldo' ? '' : kv(T('Categoria'), esc(T(c.name)) + (e.type === 'spesa' ? ' · ' + (c.area === 'casa' ? T('Casa') : T('Quotidiana')) : ''))) +
     kv(T('Data'), esc(dfmt(e.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))) +
     kv({ spesa: T('Pagato da'), ricavo: T('Ricevuto da'), saldo: T('Restituito da') }[e.type], esc(nm(e.paidBy))) +
     (e.type === 'spesa' ? kv(T('Tua quota'), fmt(e.shares[me])) + kv(T('Quota di ') + esc(person(1 - me).name), fmt(e.shares[1 - me])) : '') +
-    (e.repeat ? kv(T('Si ripete'), everyText(e.repeat.every) + '<br><small class="mut">' + T('prossima: ') + esc(dfmt(nextDate(e.date, e.repeat.every, e.repeat.day), { day: 'numeric', month: 'long', year: 'numeric' })) + '</small>') : '') +
+    (e.ghost ? kv(T('Stato'), e.date <= today() ? T('Da confermare') : T('Prevista')) : '') +
+    (e.repeat ? kv(T('Si ripete'), everyText(e.repeat.every) + (e.ghost ? '' : '<br><small class="mut">' + T('prossima: ') + esc(dfmt(upcoming(e, today())[0], { day: 'numeric', month: 'long', year: 'numeric' })) + '</small>')) : '') +
     kv(T('Inserito da'), esc(nm(e.by))) + (e.receipt ? `<div id="rec"><p class="empty">${T('Carico lo scontrino…')}</p></div>` : '') +
-    `<div class="two"><button class="bt gh" data-a="del" data-id="${esc(id)}">${T('Elimina')}</button><button class="bt" data-a="edit" data-id="${esc(id)}">${T('Modifica')}</button></div>`);
+    (!e.ghost ? '' : e.next ? choice(e) : `<p class="empty">${T('Prima va confermata quella del {0}.', esc(dfmt(first, { day: 'numeric', month: 'long' })))}</p>`) +
+    (e.ghost && e.id !== e.holder ? `<button class="bt no" data-a="open" data-id="${esc(e.holder)}">${T('Modifica o ferma la ripetizione')}</button>` : `<div class="two"><button class="bt gh" data-a="del" data-id="${esc(id)}">${T('Elimina')}</button><button class="bt${e.ghost ? ' gh' : ''}" data-a="edit" data-id="${esc(id)}">${T('Modifica')}</button></div>`));
   if (e.receipt) store.receipt(id).then(d => { const r = $('#rec'); if (r) r.innerHTML = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(d || '') ? `<img class="rec" alt="${T('Foto dello scontrino')}" src="${d}">` : `<p class="empty">${T('Foto non disponibile.')}</p>`; }).catch(() => { const r = $('#rec'); if (r) r.innerHTML = `<p class="empty">${T('Foto non disponibile senza rete.')}</p>`; });
 }
 function showNews() {
@@ -297,12 +303,13 @@ const actions = {
     $('#app').innerHTML = ''; render();
     if (sheet.open) settings();
   },
+  yes: d => resolve(d, 'confirm'), skip: d => resolve(d, 'skip'),
   add: () => startForm(null), close: closeSheet, news: showNews, settings,
   settle: () => { const { b } = balanceText(); startForm(null, { type: 'saldo', paidBy: b > 0 ? 1 - me : me, amountText: toInput(Math.abs(b)), date: today() }); },
-  open: d => detail(d.id), edit: d => startForm(S.entries.find(e => e.id === d.id)),
+  open: d => detail(d.id), edit: d => startForm(S.all.find(e => e.id === d.id)),
   del: (d, el) => {
-    if (!el.dataset.sure) { el.dataset.sure = 1; el.textContent = S.entries.find(x => x.id === d.id).repeat ? T('Elimina e ferma ripetizione') : T('Conferma eliminazione'); return; }
-    const e = S.entries.find(x => x.id === d.id); store.remove(e).catch(fail); closeSheet(); toast(T('Eliminato'));
+    if (!el.dataset.sure) { el.dataset.sure = 1; el.textContent = S.all.find(x => x.id === d.id).repeat ? T('Elimina e ferma ripetizione') : T('Conferma eliminazione'); return; }
+    const e = S.all.find(x => x.id === d.id); store.remove(e).catch(fail); closeSheet(); toast(T('Eliminato'));
   },
   ftype: d => { readForm(); form.type = d.v; form.category = ''; drawForm(); }, farea: d => { readForm(); form.area = d.v; form.category = ''; drawForm(); },
   fcat: d => { readForm(); form.category = d.v; drawForm(); }, fpaid: d => { readForm(); form.paidBy = +d.v; drawForm(); },
@@ -337,14 +344,25 @@ document.addEventListener('submit', async ev => {
 });
 
 /* ---------- ripetizioni ---------- */
-const working = new Set();
-function runRepeats() {
-  if (!S.entries || !navigator.onLine) return;
-  for (const e of S.entries) {
-    if (!e.repeat || working.has(e.id) || nextDate(e.date, e.repeat.every, e.repeat.day) > today()) continue;
-    working.add(e.id);
-    store.repeat(e.id, today()).catch(console.error).finally(() => setTimeout(() => working.delete(e.id), 5000));
-  }
+// S.entries: movimenti reali. S.ghosts: spese ripetute previste, mostrate in trasparenza ed escluse da saldo e totali.
+function split() {
+  S.entries = S.all.filter(e => !isPending(e)); S.ghosts = [];
+  for (const e of S.all) if (e.repeat) upcoming(e, addDays(today(), 366)).forEach((date, i) => S.ghosts.push({ ...e, id: isPending(e) && !i ? e.id : e.id + '~' + date, holder: e.id, date, receipt: false, ghost: true, next: !i }));
+}
+const due = () => S.ghosts.filter(e => e.next && e.date <= today()).sort((a, b) => a.date.localeCompare(b.date));
+const choice = e => `<div class="two"><button class="bt gh" data-a="skip" data-h="${esc(e.holder)}" data-d="${e.date}">${T('Salta')}</button><button class="bt" data-a="yes" data-h="${esc(e.holder)}" data-d="${e.date}">${T('Conferma')}</button></div>`;
+function resolve(d, kind) {
+  if (!navigator.onLine) return toast(T('Serve la rete per confermare.'));
+  store.resolve(d.h, d.d, kind, me).then(() => toast(kind === 'skip' ? T('Saltata') : T('Confermata'))).catch(fail);
+  if (!S.asking) closeSheet();
+}
+function drawDue() {
+  openSheet(T('Spese da confermare'), `<p class="mut">${T('Sono arrivate alla data prevista. Entrano nei conti solo se le confermi.')}</p>` + due().map(e => `<div class="ask"><div class="r"><b>${esc(title(e))}</b><b class="num neg">${fmt(e.amount)}</b></div><span class="mut">${esc(dfmt(e.date, { day: 'numeric', month: 'long' }))} · ${esc(nm(e.paidBy))}</span>${choice(e)}</div>`).join('') + `<button class="bt no" data-a="close">${T('Più tardi')}</button>`);
+}
+// Alla prima apertura del giorno chiede conferma delle spese arrivate a scadenza.
+function ask() {
+  if (S.asked === today() || S.view !== 'home' || S.pending || sheet.open || !due().length) return;
+  S.asked = today(); S.asking = true; drawDue();
 }
 
 /* ---------- avvio ---------- */
@@ -355,7 +373,7 @@ function onHouse(h) {
     me = h.emails.indexOf(S.user.email);
     if (!savedLang() && person(me).lang) setLang(person(me).lang, true);
     if (!(h.joined || []).includes(S.user.email)) store.updatePerson(me, { name: S.user.name, photo: S.user.photo || '' }, [...(h.joined || []), S.user.email]).catch(console.error);
-    if (first) { stopEntries && stopEntries(); stopEntries = store.watchEntries((l, p) => { S.entries = l; S.pending = p; render(); if (!p) runRepeats(); }, onErr); }
+    if (first) { stopEntries && stopEntries(); stopEntries = store.watchEntries((l, p) => { S.all = l; S.pending = p; split(); render(); if (S.asking) due().length ? drawDue() : closeSheet(); }, onErr); }
   }
   render();
 }
@@ -376,7 +394,6 @@ async function start() {
   });
 }
 start();
-addEventListener('online', runRepeats);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) runRepeats(); if (!document.hidden && S.today !== today()) { if (S.today) { S.day = today(); S.week = 0; } S.today = today(); if (S.entries && !form) render(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.today !== today()) { if (S.today) { S.day = today(); S.week = 0; } S.today = today(); if (S.entries) split(); if (S.entries && !form) render(); } });
 S.today = today();
 if ('serviceWorker' in navigator && !demo) navigator.serviceWorker.register('sw.js').catch(() => {});

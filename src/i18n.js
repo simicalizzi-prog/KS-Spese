@@ -180,7 +180,20 @@ const ES = {
   "Collegamento in corso…": "Vinculando…",
   "L'account {0} non è tra i due autorizzati.": "La cuenta {0} no es una de las dos autorizadas.",
   "Connessione assente. Controlla la rete e riprova.": "Sin conexión. Revisa la red e inténtalo de nuevo.",
-  "Accesso con Google non riuscito. Riprova.": "No se pudo iniciar sesión con Google. Inténtalo de nuevo."
+  "Accesso con Google non riuscito. Riprova.": "No se pudo iniciar sesión con Google. Inténtalo de nuevo.",
+  "Spese da confermare": "Gastos por confirmar",
+  "Sono arrivate alla data prevista. Entrano nei conti solo se le confermi.": "Llegaron a la fecha prevista. Entran en las cuentas solo si los confirmas.",
+  "Conferma": "Confirmar",
+  "Salta": "Omitir",
+  "Più tardi": "Más tarde",
+  "Da confermare": "Por confirmar",
+  "Prevista": "Previsto",
+  "Stato": "Estado",
+  "Prima va confermata quella del {0}.": "Primero hay que confirmar el del {0}.",
+  "Modifica o ferma la ripetizione": "Editar o detener la repetición",
+  "Confermata": "Confirmado",
+  "Saltata": "Omitido",
+  "Serve la rete per confermare.": "Se necesita conexión para confirmar."
 };
 const KEY = 'ksspese_lang';
 let lang = 'it';

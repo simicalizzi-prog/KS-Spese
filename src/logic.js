@@ -80,18 +80,22 @@ export function nextDate(date, every, day) {
   const m = addMonths(date.slice(0, 7), every), [y, mo] = m.split('-').map(Number);
   return m + '-' + String(Math.min(day, new Date(y, mo, 0).getDate())).padStart(2, '0');
 }
-// Movimenti da scrivere per arrivare a oggi: l'originale senza ripetizione, poi le copie. Vuoto se non è ancora ora.
-export function expandRepeat(entry, today, now) {
-  const out = [], { repeat, ...base } = entry;
-  if (!repeat) return out;
-  let d = nextDate(entry.date, repeat.every, repeat.day);
-  while (d <= today && out.length < 120) {
-    out.push({ ...base, id: repeat.id + '-' + d, date: d, receipt: false, createdAt: now, updatedAt: now });
-    d = nextDate(d, repeat.every, repeat.day);
-  }
-  if (!out.length) return out;
-  out[out.length - 1].repeat = repeat;
-  return [base, ...out];
+// Spesa ripetuta inserita per un giorno futuro: resta in attesa finché non viene confermata.
+export const isPending = e => !!e.repeat && !e.confirmed && e.date > ymd(new Date(e.createdAt));
+// Date ancora da confermare, dalla più vicina (sempre presente) fino al limite indicato.
+export function upcoming(e, until) {
+  const { every, day, skip } = e.repeat, wait = isPending(e), out = wait ? [e.date] : [];
+  let d = nextDate(wait ? e.date : skip || e.date, every, day);
+  while ((!out.length || d <= until) && out.length < 130) { out.push(d); d = nextDate(d, every, day); }
+  return out;
+}
+// Movimenti da scrivere per confermare o saltare la prossima data. Vuoto se è già stata gestita dall'altra persona.
+export function resolveRepeat(e, date, kind, now, by) {
+  if (!e.repeat || upcoming(e, date)[0] !== date) return [];
+  const { repeat, ...rest } = e, { skip, ...rep } = repeat;
+  if (isPending(e)) return [kind === 'skip' ? { ...e, date: nextDate(e.date, rep.every, rep.day), updatedAt: now } : { ...e, confirmed: true, updatedAt: now }];
+  if (kind === 'skip') return [{ ...e, repeat: { ...rep, skip: date } }];
+  return [rest, { ...rest, id: rep.id + '-' + date, date, receipt: false, confirmed: true, createdAt: now, updatedAt: now, by, repeat: rep }];
 }
 
 export const byRecent = (a, b) => b.date.localeCompare(a.date) || (b.createdAt || 0) - (a.createdAt || 0);
