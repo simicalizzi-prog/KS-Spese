@@ -1,4 +1,4 @@
-import { CATEGORIES, catOf, parseAmount, fmt, toInput, splitShares, balance, ymd, parseDay, addDays, addMonths, byRecent, monthTotals } from './logic.js';
+import { CATEGORIES, catOf, parseAmount, fmt, toInput, splitShares, balance, ymd, parseDay, addDays, addMonths, byRecent, monthTotals, nextDate, everyText } from './logic.js';
 import { firebaseStore, demoStore } from './store.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -24,6 +24,7 @@ const PATHS = {
   car: '<path d="M4 16v-4l2-6h12l2 6v4zM4 12h16M6 16v3M18 16v3"/>', heart: '<path d="M12 20S4 15 4 9a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 6-8 11-8 11z"/>',
   ticket: '<path d="M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4zM14 7v10"/>', shirt: '<path d="M8 4L3 8l2 4 2-1v9h10v-9l2 1 2-4-5-4a4 4 0 0 1-8 0z"/>',
   plane: '<path d="M3 13l18-9-7 17-3-7z"/>', gift: '<path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7S7 7 8 4s4 3 4 3 3-6 4-3-4 3-4 3z"/>',
+  loop: '<path d="M5 11V9a3 3 0 0 1 3-3h11l-3-3M19 13v2a3 3 0 0 1-3 3H5l3 3"/>',
   dots: '<path stroke-width="3" d="M6 12h.01M12 12h.01M18 12h.01"/>', wallet: '<path d="M4 7h15v12H4zM4 7l11-3v3M15 13h4"/>',
   star: '<path d="M12 4l2.500 5 5.500.800-4 4 1 5.700-5-2.700-5 2.700 1-5.700-4-4 5.500-.800z"/>', back: '<path d="M9 7l-5 5 5 5M4 12h11a5 5 0 0 1 5 5"/>'
 };
@@ -62,7 +63,7 @@ function row(e, withDate) {
   const when = withDate ? dfmt(e.date, { day: 'numeric', month: 'short' }) + ' · ' : '';
   const verb = sal ? `${esc(nm(e.paidBy))} → ${esc(nm(1 - e.paidBy).replace('Tu', 'te'))}` : inc ? esc(e.paidBy === me ? 'Ricevuto da te' : 'Ricevuto da ' + nm(e.paidBy)) : esc(e.paidBy === me ? 'Hai pagato tu' : 'Ha pagato ' + nm(e.paidBy));
   const share = e.type === 'spesa' ? `<span>${e.shares[me] ? 'tua quota ' + fmt(e.shares[me]) : 'non ti riguarda'}</span>` : '';
-  return `<button class="row" data-a="open" data-id="${esc(e.id)}"><span class="ic ${cls}">${ico(icon)}</span><span class="x"><b>${esc(title(e))}</b><span>${when}${verb}${e.receipt ? ico('clip', 'clip') : ''}</span></span><span class="a"><b class="num ${inc ? 'pos' : ''}">${inc ? fmt(e.amount, true) : fmt(e.amount)}</b>${share}</span></button>`;
+  return `<button class="row" data-a="open" data-id="${esc(e.id)}"><span class="ic ${cls}">${ico(icon)}</span><span class="x"><b>${esc(title(e))}</b><span>${when}${verb}${e.repeat ? ico('loop', 'clip') : ''}${e.receipt ? ico('clip', 'clip') : ''}</span></span><span class="a"><b class="num ${inc ? 'pos' : ''}">${inc ? fmt(e.amount, true) : fmt(e.amount)}</b>${share}</span></button>`;
 }
 function balanceText() {
   const b = balance(S.entries) * (me === 0 ? 1 : -1), o = person(1 - me).name;
@@ -151,24 +152,25 @@ function render() {
 
 /* ---------- finestre ---------- */
 const sheet = $('#sheet');
-function openSheet(name, html) { sheet.innerHTML = `<div class="sh"><h2>${esc(name)}</h2><button data-a="close" aria-label="Chiudi">${ico('x')}</button></div>${html}`; if (!sheet.open) sheet.showModal(); sheet.scrollTop = 0; }
+function openSheet(name, html) { sheet.innerHTML = `<div class="sh"><h2>${esc(name)}</h2><button data-a="close" aria-label="Chiudi">${ico('x')}</button></div><div class="bd">${html}</div>`; if (!sheet.open) sheet.showModal(); }
 const closeSheet = () => sheet.close();
 sheet.addEventListener('close', () => { form = null; sheet.innerHTML = ''; });
 sheet.addEventListener('click', e => { if (e.target === sheet && !form) closeSheet(); });
 
 function startForm(e, preset = {}) {
-  form = e ? { ...e, amountText: toInput(e.amount), receiptOld: e.receipt, custom: e.split === 'custom' ? toInput(e.shares[me]) : '' }
-    : { type: 'spesa', area: 'giorno', category: '', description: '', amountText: '', date: S.view === 'home' && S.day <= today() ? S.day : today(), paidBy: me, split: 'equal', custom: '', ...preset };
+  form = e ? { ...e, amountText: toInput(e.amount), receiptOld: e.receipt, custom: e.split === 'custom' ? toInput(e.shares[me]) : '', every: e.repeat ? e.repeat.every : 1, repeats: !!e.repeat }
+    : { type: 'spesa', area: 'giorno', category: '', description: '', amountText: '', date: S.view === 'home' && S.day <= today() ? S.day : today(), paidBy: me, split: 'equal', custom: '', every: 1, repeats: false, ...preset };
   if (e && e.type === 'spesa') form.area = catOf(e.category).area;
   drawForm();
   if (!e && !preset.amountText) $('#amt').focus();
 }
+const ROW = 36; // altezza di una riga della rotella, come in style.css
 function drawForm() {
   const f = form, edit = !!f.id, cats = f.type === 'ricavo' ? CATEGORIES.ricavo : CATEGORIES[f.area];
   const seg = (a, items, cur) => `<div class="seg">${items.map(([v, n]) => `<button type="button" data-a="${a}" data-v="${v}" aria-pressed="${String(v) === String(cur)}">${esc(n)}</button>`).join('')}</div>`;
   const people = [[me, 'Tu'], [1 - me, person(1 - me).name]];
   const label = { spesa: 'Chi ha pagato', ricavo: 'Chi ha ricevuto', saldo: 'Chi restituisce i soldi' }[f.type];
-  const top = sheet.scrollTop;
+  const old = $('.bd', sheet), top = old ? old.scrollTop : 0;
   openSheet((edit ? 'Modifica ' : f.type === 'ricavo' ? 'Nuovo ' : f.type === 'saldo' ? 'Nuovo ' : 'Nuova ') + (f.type === 'saldo' ? 'rimborso' : f.type), `<form id="entry" novalidate>
   ${edit || f.type === 'saldo' ? '' : seg('ftype', [['spesa', 'Spesa'], ['ricavo', 'Ricavo']], f.type)}
   <div class="amt"><label for="amt">€</label><input id="amt" name="amount" inputmode="decimal" autocomplete="off" placeholder="0,00" aria-label="Importo in euro" value="${esc(f.amountText)}"></div>
@@ -178,9 +180,21 @@ function drawForm() {
   <label class="f"><span>Data</span><input type="date" name="date" value="${esc(f.date)}" required></label>
   <span class="lb">${label}</span>${seg('fpaid', people, f.paidBy)}
   ${f.type === 'spesa' ? `<span class="lb">Come si divide</span>${seg('fsplit', [['equal', 'Metà'], ['only' + me, 'Solo tu'], ['only' + (1 - me), 'Solo ' + person(1 - me).name], ['custom', 'Quote']], f.split)}${f.split === 'custom' ? `<label class="f"><span>La tua quota in euro (il resto è di ${esc(person(1 - me).name)})</span><input name="custom" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${esc(f.custom)}"></label>` : ''}
+  <button type="button" class="sw" role="switch" aria-checked="${f.repeats}" data-a="frepeat"><span>Si ripete</span><i></i></button>
+  ${f.repeats ? `<div class="wheel"><div id="every" role="listbox" tabindex="0" aria-label="Ogni quanti mesi si ripete">${Array.from({ length: 12 }, (_, i) => `<div role="option" aria-selected="${f.every === i + 1}" data-a="fevery" data-v="${i + 1}">${everyText(i + 1)}</div>`).join('')}</div></div>` : ''}
   <div class="up">${f.photo ? `<img src="${f.photo}" alt="Scontrino">` : ''}<label>${ico('camera')}${f.photo || (f.receiptOld && f.photo !== null) ? 'Sostituisci foto scontrino' : 'Aggiungi foto scontrino'}<input type="file" accept="image/*" id="photo"></label>${f.photo || (f.receiptOld && f.photo !== null) ? `<button type="button" class="ib" data-a="nophoto" aria-label="Rimuovi foto">${ico('x')}</button>` : ''}</div>` : ''}
   <p class="err" role="alert"></p><button class="bt">${edit ? 'Salva modifiche' : 'Salva'}</button></form>`);
-  sheet.scrollTop = top;
+  $('.bd', sheet).scrollTop = top;
+  const w = $('#every');
+  if (w) {
+    w.scrollTop = (f.every - 1) * ROW;
+    w.addEventListener('scroll', () => {
+      const n = Math.max(1, Math.min(12, Math.round(w.scrollTop / ROW) + 1));
+      if (n === f.every) return;
+      f.every = n; [...w.children].forEach((o, i) => o.setAttribute('aria-selected', i + 1 === n));
+    }, { passive: true });
+    w.addEventListener('keydown', ev => { const s = { ArrowDown: 1, ArrowUp: -1 }[ev.key]; if (s) { ev.preventDefault(); w.scrollTo({ top: (f.every - 1 + s) * ROW }); } });
+  }
 }
 function readForm() { const el = $('#entry'); if (!el || !form) return; form.amountText = el.amount.value; form.description = el.description.value; form.date = el.date.value; if (el.custom) form.custom = el.custom.value; }
 
@@ -202,6 +216,9 @@ async function submitEntry() {
   const now = Date.now(), photo = f.type === 'spesa' ? f.photo : undefined;
   const e = { type: f.type, description: f.description.trim(), category: f.type === 'saldo' ? 'saldo' : f.category, amount, date: f.date, paidBy: f.paidBy, split: f.type === 'spesa' ? f.split : 'equal', shares, by: me, createdAt: f.createdAt || now, updatedAt: now, receipt: photo === undefined ? !!f.receiptOld : !!photo };
   if (f.id) e.id = f.id;
+  const cur = f.id && S.entries.find(x => x.id === f.id), old = f.repeat;
+  // Se intanto la serie è passata alla spesa successiva, non va riattivata su questa.
+  if (f.type === 'spesa' && f.repeats && !(old && cur && !cur.repeat)) e.repeat = { every: f.every, day: old && cur.date === f.date ? old.day : +f.date.slice(8), id: old ? old.id : crypto.randomUUID().replace(/-/g, '') };
   store.save(e, photo).catch(fail); // senza rete resta in coda e parte alla riconnessione
   closeSheet();
   toast(navigator.onLine ? 'Salvato' : 'Salvato sul telefono, si sincronizza appena torna la rete');
@@ -230,6 +247,7 @@ function detail(id) {
     kv('Data', esc(dfmt(e.date, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))) +
     kv({ spesa: 'Pagato da', ricavo: 'Ricevuto da', saldo: 'Restituito da' }[e.type], esc(nm(e.paidBy))) +
     (e.type === 'spesa' ? kv('Tua quota', fmt(e.shares[me])) + kv('Quota di ' + esc(person(1 - me).name), fmt(e.shares[1 - me])) : '') +
+    (e.repeat ? kv('Si ripete', everyText(e.repeat.every) + '<br><small class="mut">prossima: ' + esc(dfmt(nextDate(e.date, e.repeat.every, e.repeat.day), { day: 'numeric', month: 'long', year: 'numeric' })) + '</small>') : '') +
     kv('Inserito da', esc(nm(e.by))) + (e.receipt ? '<div id="rec"><p class="empty">Carico lo scontrino…</p></div>' : '') +
     `<div class="two"><button class="bt gh" data-a="del" data-id="${esc(id)}">Elimina</button><button class="bt" data-a="edit" data-id="${esc(id)}">Modifica</button></div>`);
   if (e.receipt) store.receipt(id).then(d => { const r = $('#rec'); if (r) r.innerHTML = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(d || '') ? `<img class="rec" alt="Foto dello scontrino" src="${d}">` : '<p class="empty">Foto non disponibile.</p>'; }).catch(() => { const r = $('#rec'); if (r) r.innerHTML = '<p class="empty">Foto non disponibile senza rete.</p>'; });
@@ -258,11 +276,13 @@ const actions = {
   settle: () => { const { b } = balanceText(); startForm(null, { type: 'saldo', paidBy: b > 0 ? 1 - me : me, amountText: toInput(Math.abs(b)), date: today() }); },
   open: d => detail(d.id), edit: d => startForm(S.entries.find(e => e.id === d.id)),
   del: (d, el) => {
-    if (!el.dataset.sure) { el.dataset.sure = 1; el.textContent = 'Conferma eliminazione'; return; }
+    if (!el.dataset.sure) { el.dataset.sure = 1; el.textContent = S.entries.find(x => x.id === d.id).repeat ? 'Elimina e ferma ripetizione' : 'Conferma eliminazione'; return; }
     const e = S.entries.find(x => x.id === d.id); store.remove(e).catch(fail); closeSheet(); toast('Eliminato');
   },
   ftype: d => { readForm(); form.type = d.v; form.category = ''; drawForm(); }, farea: d => { readForm(); form.area = d.v; form.category = ''; drawForm(); },
   fcat: d => { readForm(); form.category = d.v; drawForm(); }, fpaid: d => { readForm(); form.paidBy = +d.v; drawForm(); },
+  frepeat: () => { readForm(); form.repeats = !form.repeats; drawForm(); const w = $('.wheel'); if (w) w.scrollIntoView({ block: 'center' }); },
+  fevery: d => $('#every').scrollTo({ top: (d.v - 1) * ROW, behavior: 'smooth' }),
   fsplit: d => { readForm(); form.split = d.v; drawForm(); }, nophoto: () => { readForm(); form.photo = null; drawForm(); }
 };
 document.addEventListener('click', ev => { const el = ev.target.closest('[data-a]'); if (el) actions[el.dataset.a](el.dataset, el); });
@@ -290,6 +310,17 @@ document.addEventListener('submit', async ev => {
   }
 });
 
+/* ---------- ripetizioni ---------- */
+const working = new Set();
+function runRepeats() {
+  if (!S.entries || !navigator.onLine) return;
+  for (const e of S.entries) {
+    if (!e.repeat || working.has(e.id) || nextDate(e.date, e.repeat.every, e.repeat.day) > today()) continue;
+    working.add(e.id);
+    store.repeat(e.id, today()).catch(console.error).finally(() => setTimeout(() => working.delete(e.id), 5000));
+  }
+}
+
 /* ---------- avvio ---------- */
 function onHouse(h) {
   const first = !S.house || !h || S.house.id !== h.id;
@@ -297,7 +328,7 @@ function onHouse(h) {
   if (h) {
     me = h.emails.indexOf(S.user.email);
     if (!(h.joined || []).includes(S.user.email)) store.updatePerson(me, { name: S.user.name, photo: S.user.photo || '' }, [...(h.joined || []), S.user.email]).catch(console.error);
-    if (first) { stopEntries && stopEntries(); stopEntries = store.watchEntries((l, p) => { S.entries = l; S.pending = p; render(); }, onErr); }
+    if (first) { stopEntries && stopEntries(); stopEntries = store.watchEntries((l, p) => { S.entries = l; S.pending = p; render(); if (!p) runRepeats(); }, onErr); }
   }
   render();
 }
@@ -318,6 +349,7 @@ async function start() {
   });
 }
 start();
-document.addEventListener('visibilitychange', () => { if (!document.hidden && S.today !== today()) { if (S.today) { S.day = today(); S.week = 0; } S.today = today(); if (S.entries && !form) render(); } });
+addEventListener('online', runRepeats);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) runRepeats(); if (!document.hidden && S.today !== today()) { if (S.today) { S.day = today(); S.week = 0; } S.today = today(); if (S.entries && !form) render(); } });
 S.today = today();
 if ('serviceWorker' in navigator && !demo) navigator.serviceWorker.register('sw.js').catch(() => {});

@@ -75,6 +75,26 @@ export const parseDay = s => { const [y, m, d] = s.split('-').map(Number); retur
 export const addDays = (s, n) => { const d = parseDay(s); d.setDate(d.getDate() + n); return ymd(d); };
 export const addMonths = (m, n) => { const [y, mo] = m.split('-').map(Number); return ymd(new Date(y, mo - 1 + n, 1)).slice(0, 7); };
 
+// Ripetizioni: la spesa più recente della serie porta con sé { every, day, id }.
+export function nextDate(date, every, day) {
+  const m = addMonths(date.slice(0, 7), every), [y, mo] = m.split('-').map(Number);
+  return m + '-' + String(Math.min(day, new Date(y, mo, 0).getDate())).padStart(2, '0');
+}
+// Movimenti da scrivere per arrivare a oggi: l'originale senza ripetizione, poi le copie. Vuoto se non è ancora ora.
+export function expandRepeat(entry, today, now) {
+  const out = [], { repeat, ...base } = entry;
+  if (!repeat) return out;
+  let d = nextDate(entry.date, repeat.every, repeat.day);
+  while (d <= today && out.length < 120) {
+    out.push({ ...base, id: repeat.id + '-' + d, date: d, receipt: false, createdAt: now, updatedAt: now });
+    d = nextDate(d, repeat.every, repeat.day);
+  }
+  if (!out.length) return out;
+  out[out.length - 1].repeat = repeat;
+  return [base, ...out];
+}
+export const everyText = n => n === 1 ? 'Ogni mese' : `Ogni ${n} mesi`;
+
 export const byRecent = (a, b) => b.date.localeCompare(a.date) || (b.createdAt || 0) - (a.createdAt || 0);
 
 // who: null = entrambi, 0/1 = quota della singola persona

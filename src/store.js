@@ -1,8 +1,8 @@
 // Accesso ai dati. Due implementazioni con la stessa interfaccia: Firebase e demo locale (?demo).
 import { initializeApp } from 'firebase/app';
 import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, GoogleAuthProvider, signInWithCredential, onAuthStateChanged, signOut } from 'firebase/auth';
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, query, where, onSnapshot, writeBatch, setDoc, updateDoc, getDoc } from 'firebase/firestore';
-import { ymd, addDays } from './logic.js';
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, query, where, onSnapshot, writeBatch, setDoc, updateDoc, getDoc, runTransaction } from 'firebase/firestore';
+import { ymd, addDays, expandRepeat } from './logic.js';
 
 const REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
 const uid = () => crypto.randomUUID().replace(/-/g, '');
@@ -67,6 +67,12 @@ export function firebaseStore(cfg) {
       if (receipt === null) b.delete(rec); else if (receipt) b.set(rec, { data: receipt });
       return b.commit();
     },
+    // In transazione: se i due telefoni si aprono insieme, la spesa si crea una volta sola.
+    repeat: (id, today) => runTransaction(db, async tx => {
+      const d = await tx.get(doc(entries(), id));
+      if (!d.exists()) return;
+      for (const { id: k, ...data } of expandRepeat({ id, ...d.data() }, today, Date.now())) tx.set(doc(entries(), k), data);
+    }),
     remove(entry) {
       const b = writeBatch(db);
       b.delete(doc(entries(), entry.id));
@@ -107,6 +113,7 @@ export function demoStore() {
     async updatePerson(slot, person, joined) { house = { ...house, joined, people: { ...house.people, ['p' + slot]: person } }; hc(house); },
     watchEntries(cb) { ec = cb; emit(); return () => {}; },
     async save(entry, receipt) { const e = { id: uid(), ...entry }; list = [...list.filter(x => x.id !== e.id), e]; if (receipt) photos[e.id] = receipt; else if (receipt === null) delete photos[e.id]; emit(); },
+    async repeat(id, today) { const n = expandRepeat(list.find(x => x.id === id), today, Date.now()); if (n.length) { list = [...list.filter(x => !n.some(y => y.id === x.id)), ...n]; emit(); } },
     async remove(e) { list = list.filter(x => x.id !== e.id); emit(); },
     async receipt(id) { return photos[id] || null; }
   };
